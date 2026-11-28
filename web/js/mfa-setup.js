@@ -1,5 +1,7 @@
 /* CallSliven — TOTP setup for staff (ADM-1). Uses Supabase Auth MFA: enroll → scan → challengeAndVerify → aal2.
-   Only TOTP, as in MVP.md. No email codes, no recovery codes: a Super Admin resets a lost factor. */
+   Only TOTP, as in MVP.md. No email codes, no recovery codes: a Super Admin resets a lost factor.
+   A staff page, so it is only in Bulgarian, like the admin panels: the language switch is removed
+   and the visitor's saved language for the public pages is left untouched. */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -7,34 +9,18 @@
   const ADMIN_HOME = 'admin.html', CITIZEN_HOME = 'auth.html';
 
   const T = {
-    bg: {
-      logOut:'Изход', pageTitle:'Втори <em>фактор</em>', pageLead:'Администраторският достъп изисква парола и код от приложение за удостоверяване.',
-      cardTitle:'Приложение за удостоверяване (TOTP)', cardSub:'Google Authenticator, Microsoft Authenticator, Authy или друго. Кодът се сменя на 30 секунди и работи без интернет.',
-      how1:'Отвори приложението и избери „Добави“ (+).', how2:'Сканирай QR кода.', how3:'Въведи 6-цифрения код, който приложението показва.',
-      cantScan:'Не можеш да сканираш? Въведи ключа ръчно:', copy:'Копирай', copied:'Копирано',
-      codeLabel:'Код от приложението', verifyBtn:'Потвърди', otpDigit:n => `Цифра ${n} от 6`,
-      lostNote:'Ако смениш или загубиш телефона, Super Admin нулира втория фактор и го настройваш отново.',
-      doneText:'Вторият фактор е настроен. При всеки вход ще въвеждаш и код от приложението.', alreadyText:'Вторият фактор вече е настроен.',
-      toAdmin:'Към админ панела', deniedText:'Тази страница е само за администратори.', toHome:'Към началото',
-      eCode:'Въведи всичките 6 цифри.', eCodeWrong:'Грешен код. Провери часа на телефона и опитай с новия код.',
-      eNetwork:'Няма връзка със сървъра. Опитай отново.', eGeneric:'Нещо се обърка. Презареди страницата.', docTitle:'Втори фактор'
-    },
-    en: {
-      logOut:'Log out', pageTitle:'Second <em>factor</em>', pageLead:'Administrator access needs a password and a code from an authenticator app.',
-      cardTitle:'Authenticator app (TOTP)', cardSub:'Google Authenticator, Microsoft Authenticator, Authy or similar. The code changes every 30 seconds and works offline.',
-      how1:'Open the app and choose “Add” (+).', how2:'Scan the QR code.', how3:'Enter the 6-digit code the app shows.',
-      cantScan:"Can't scan? Enter this key by hand:", copy:'Copy', copied:'Copied',
-      codeLabel:'Code from the app', verifyBtn:'Verify', otpDigit:n => `Digit ${n} of 6`,
-      lostNote:'If you change or lose your phone, a Super Admin resets the factor and you set it up again.',
-      doneText:"Your second factor is set. Every log in will also ask for a code from the app.", alreadyText:'Your second factor is already set.',
-      toAdmin:'Go to the admin panel', deniedText:'This page is for administrators only.', toHome:'Back to home',
-      eCode:'Enter all 6 digits.', eCodeWrong:"Wrong code. Check your phone's clock and try the new code.",
-      eNetwork:'No connection to the server. Try again.', eGeneric:'Something went wrong. Reload the page.', docTitle:'Second factor'
-    }
+    logOut:'Изход', pageTitle:'Втори <em>фактор</em>', pageLead:'Администраторският достъп изисква парола и код от приложение за удостоверяване.',
+    cardTitle:'Приложение за удостоверяване (TOTP)', cardSub:'Google Authenticator, Microsoft Authenticator, Authy или друго. Кодът се сменя на 30 секунди и работи без интернет.',
+    how1:'Отвори приложението и избери „Добави“ (+).', how2:'Сканирай QR кода.', how3:'Въведи 6-цифрения код, който приложението показва.',
+    cantScan:'Не можеш да сканираш? Въведи ключа ръчно:', copy:'Копирай', copied:'Копирано',
+    codeLabel:'Код от приложението', verifyBtn:'Потвърди', otpDigit:n => `Цифра ${n} от 6`,
+    lostNote:'Ако смениш или загубиш телефона, Super Admin нулира втория фактор и го настройваш отново.',
+    doneText:'Вторият фактор е настроен. При всеки вход ще въвеждаш и код от приложението.', alreadyText:'Вторият фактор вече е настроен.',
+    toAdmin:'Към админ панела', deniedText:'Тази страница е само за администратори.', toHome:'Към началото',
+    eCode:'Въведи всичките 6 цифри.', eCodeWrong:'Грешен код. Провери часа на телефона и опитай с новия код.',
+    eNetwork:'Няма връзка със сървъра. Опитай отново.', eGeneric:'Нещо се обърка. Презареди страницата.', docTitle:'Втори фактор'
   };
-  let lang = 'bg';
-  try { lang = localStorage.getItem('language') === 'en' ? 'en' : 'bg'; } catch (e) {}
-  const t = k => T[lang][k];
+  const t = k => T[k];
 
   const alertEl = $('#alert');
   let alertKey = null, errKey = null, doneKey = 'doneText';
@@ -115,21 +101,17 @@
   $('#logout').addEventListener('click', async () => { await sb.auth.signOut(); location.href = CITIZEN_HOME; });
   $('#to-admin').setAttribute('href', ADMIN_HOME);
 
-  function applyLang(next) {
-    lang = next === 'en' ? 'en' : 'bg';
-    try { localStorage.setItem('language', lang); } catch (e) {}
-    document.documentElement.lang = lang;
+  // Bulgarian texts on the page; no language switch here
+  function applyTexts() {
+    document.documentElement.lang = 'bg';
     document.title = t('docTitle') + ' · CallSliven';
-    $$('[data-i18n]').forEach(el => { const v = T[lang][el.dataset.i18n]; if (typeof v === 'string') el.innerHTML = v; });
+    $$('[data-i18n]').forEach(el => { const v = T[el.dataset.i18n]; if (typeof v === 'string') el.innerHTML = v; });
     $('#done-text').textContent = t(doneKey);
-    $$('.lang button').forEach(b => { const on = b.dataset.lang === lang; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
     otp.setLabels(t('otpDigit'));
-    if (alertKey) $('.alert-text', alertEl).textContent = t(alertKey);
-    if (errKey) { $('.err', field).innerHTML = ERR_ICO; $('.err', field).append(t(errKey)); }
   }
-  $$('.lang button').forEach(b => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+  $$('.lang').forEach(x => x.remove());
   $$('img:not(#qr)').forEach(img => { if (img.complete && !img.naturalWidth) img.remove(); else img.addEventListener('error', () => img.remove()); });
 
-  applyLang(lang);
+  applyTexts();
   start().catch(() => showAlert('eNetwork'));
 })();

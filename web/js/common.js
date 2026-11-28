@@ -89,6 +89,13 @@
   let lang = 'bg';     // Bulgarian unless the visitor chose English (same as auth.html)
   try { lang = localStorage.getItem('language') === 'en' ? 'en' : 'bg'; } catch (e) {}
 
+  /* The staff panels (admin.html, super-admin.html: <body class="page-admin">) are only in Bulgarian.
+     There the language switch is removed and the visitor's saved choice is left untouched,
+     so the public pages still open in English for someone who chose it. */
+  const isBgOnly = () => !!document.body && document.body.classList.contains('page-admin');
+  let bgOnly = isBgOnly();
+  if (bgOnly) lang = 'bg';
+
   const STATUS_KEYS = ['stNew', 'stSent', 'stProgress', 'stResolved'];
   const STATUS_CLASS = ['st-new', 'st-sent', 'st-progress', 'st-resolved'];
 
@@ -111,8 +118,8 @@
     },
 
     setLang(next) {
-      lang = next === 'en' ? 'en' : 'bg';
-      try { localStorage.setItem('language', lang); } catch (e) {}
+      lang = !bgOnly && next === 'en' ? 'en' : 'bg';
+      if (!bgOnly) { try { localStorage.setItem('language', lang); } catch (e) {} }
       document.documentElement.lang = lang;
       $$('[data-i18n]').forEach(el => { const v = CS.t(el.dataset.i18n); if (typeof v === 'string') el.innerHTML = v; });
       $$('[data-i18n-ph]').forEach(el => { el.placeholder = CS.t(el.dataset.i18nPh); });
@@ -481,6 +488,8 @@
     },
 
     start() {
+      bgOnly = isBgOnly();
+      if (bgOnly) { lang = 'bg'; $$('.lang').forEach(x => x.remove()); }
       CS.dropMissingImages();
       $$('.lang button').forEach(b => b.addEventListener('click', () => CS.setLang(b.dataset.lang)));
       CS.initNav();
