@@ -38,8 +38,8 @@
     document.title = CS.t('docTitle')(r.out_number) + ' · CallSliven';
     $('#crumb-id').textContent = '№' + r.out_number;
     $('#r-ico').innerHTML = PUB.icon(r.out_category);
-    // the category follows the chosen language; subcategories exist only in Bulgarian
-    $('#r-cat').textContent = [PUB.catName(r.out_category), r.out_subcategory].filter(Boolean).join(' · ');
+    // category and subcategory follow the chosen language; what the citizen wrote stays as written
+    $('#r-cat').textContent = PUB.catLine(r.out_category, r.out_subcategory);
     $('#r-title').textContent = r.out_title;
     $('#r-desc').textContent = r.out_description;
     const st = $('#r-status'); st.innerHTML = ''; st.append(PUB.pill(r.out_status));

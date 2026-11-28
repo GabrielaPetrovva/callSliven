@@ -195,6 +195,7 @@
   $$('[data-back]').forEach(b => b.addEventListener('click', () => go(st.step - 1)));
 
   /* ═════════ 1. Category and subcategory ═════════ */
+  // names come from the database in Bulgarian; CS.catName / CS.subName show them in the chosen language
   function renderCats() {
     $('#cats').innerHTML = '';
     cats.forEach(c => {
@@ -202,7 +203,7 @@
       b.type = 'button'; b.className = 'cat'; b.setAttribute('role', 'radio'); b.dataset.id = c.id;
       b.setAttribute('aria-checked', c.id === st.cat);
       b.innerHTML = `<span class="cat-ico">${icon(c.name)}</span><span class="cat-name"></span>`;
-      $('.cat-name', b).textContent = c.name;
+      $('.cat-name', b).textContent = CS.catName(c.name);
       b.addEventListener('click', () => {
         if (st.cat !== c.id) { st.cat = c.id; st.sub = null; save(); }
         renderCats(); renderSubs(true);
@@ -219,7 +220,7 @@
       b.type = 'button'; b.className = 'sub'; b.setAttribute('role', 'radio'); b.dataset.id = s.id;
       b.setAttribute('aria-checked', s.id === st.sub);
       b.innerHTML = '<span class="sub-name"></span><span class="tags"></span>';
-      $('.sub-name', b).textContent = s.name;
+      $('.sub-name', b).textContent = CS.subName(s.name);
       if (s.requires_photo) $('.tags', b).insertAdjacentHTML('beforeend', `<span class="tag photo">${CS.esc(CS.t('tPhoto'))}</span>`);
       if (s.hide_exact_address) $('.tags', b).insertAdjacentHTML('beforeend', `<span class="tag">${CS.esc(CS.t('tHidden'))}</span>`);
       b.addEventListener('click', () => { st.sub = s.id; save(); hideAlert($('#a1')); renderSubs(); renderFlags(); });
@@ -389,7 +390,7 @@
       const dd = document.createElement('dd'); dd.textContent = value;
       dl.append(dt, dd);
     };
-    row('sumCat', `${cat() ? cat().name : ''} · ${sub() ? sub().name : ''}`, 1);
+    row('sumCat', `${cat() ? CS.catName(cat().name) : ''} · ${sub() ? CS.subName(sub().name) : ''}`, 1);
     row('sumPlace', st.lat != null ? `${st.lat.toFixed(5)}, ${st.lng.toFixed(5)}` : '', 2);
     row('sumTitle', titleEl.value.trim(), 3);
     row('sumDesc', descEl.value.trim(), 3);

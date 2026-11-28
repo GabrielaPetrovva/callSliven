@@ -42,6 +42,50 @@
     }
   };
 
+  /* Category and subcategory names come from the database in Bulgarian (migration 003).
+     In English they are shown from these lists. Only our own catalog is translated: what citizens write
+     (title, description) and the addresses stay in Bulgarian, as on Call Sofia.
+     A name that isn't here (added later by a migration) is shown as it is in the database. */
+  const CAT_EN = {
+    'Пътища':'Roads', 'Комунални услуги':'Utilities', 'Околна среда':'Environment', 'Животни':'Animals',
+    'Строителство':'Construction', 'Транспорт и ред':'Transport and order', 'Безопасност':'Safety',
+    'Здраве и хигиена':'Health and hygiene', 'Друго':'Other'
+  };
+  const SUB_EN = {
+    'Опасна дупка на улица':'Dangerous pothole in the street',
+    'Повреден тротоар':'Damaged pavement',
+    'Пътна маркировка, знаци, пешеходни пътеки':'Road markings, signs, pedestrian crossings',
+    'Неработещ светофар':'Traffic light not working',
+    'Републикански път / АМ „Тракия“':'National road / Trakia motorway',
+    'Нарушена настилка след разкопаване':'Damaged surface after digging works',
+    'Неработещо улично осветление':'Street lighting not working',
+    'Паднал стълб или кабел под напрежение':'Fallen pole or live cable',
+    'Спряно електрозахранване':'Power cut',
+    'Авария на водопровод, липса на вода':'Burst water main, no water',
+    'Запушена канализация, шахта без капак':'Blocked sewer, manhole without a cover',
+    'Миризма на газ, изтичане':'Gas smell or leak',
+    'Проблем с топлоснабдяването':'District heating problem',
+    'Нередовно сметоизвозване':'Irregular waste collection',
+    'Нерегламентирано сметище':'Illegal dump',
+    'Екологично замърсяване':'Environmental pollution',
+    'Опасно дърво или клон':'Dangerous tree or branch',
+    'Повредена детска площадка или пейка':'Damaged playground or bench',
+    'Неподдържана зелена площ':'Neglected green area',
+    'Безстопанствени животни':'Stray animals',
+    'Нехуманно отношение към животни':'Animal cruelty',
+    'Незаконно строителство или гараж':'Illegal construction or garage',
+    'Опасна или самосрутваща се сграда':'Dangerous or collapsing building',
+    'Неправилно паркиране, синя зона':'Illegal parking, blue zone',
+    'Спирка или градски транспорт':'Bus stop or public transport',
+    'Нарушаване на обществения ред':'Disturbing public order',
+    'Пожар или опасност от пожар':'Fire or fire hazard',
+    'Авария или бедствие':'Accident or disaster',
+    'Дезинсекция, дератизация':'Pest control (insects, rodents)',
+    'Хигиена, заразни болести, тютюнопушене':'Hygiene, infectious diseases, smoking',
+    'Безопасност на храните':'Food safety',
+    'Друго':'Other'
+  };
+
   let lang = 'bg';     // Bulgarian unless the visitor chose English (same as auth.html)
   try { lang = localStorage.getItem('language') === 'en' ? 'en' : 'bg'; } catch (e) {}
 
@@ -55,6 +99,9 @@
     /* pick the right language from a {bg, en} object */
     l(obj) { return obj ? (obj[lang] || obj.en || obj.bg || '') : ''; },
     addStrings(dict) { for (const k of ['en', 'bg']) Object.assign(strings[k], dict[k] || {}); },
+    /* category / subcategory name from the database, in the chosen language */
+    catName(name) { return (lang === 'en' && CAT_EN[name]) || name || ''; },
+    subName(name) { return (lang === 'en' && SUB_EN[name]) || name || ''; },
     esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); },
     ago(days) { return days <= 0 ? CS.t('today') : days === 1 ? CS.t('yesterday') : CS.t('daysAgo')(days); },
     date(d) { return d.toLocaleDateString(lang === 'bg' ? 'bg-BG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); },

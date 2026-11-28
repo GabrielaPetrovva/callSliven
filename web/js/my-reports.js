@@ -86,6 +86,7 @@
       return {
         id:r.id, number:r.number, status:r.status, review:r.needs_review && r.status === 'new',
         title:p.original_title, desc:p.original_description, address:p.exact_address || r.public_address,
+        // names as in the database (Bulgarian); translated when shown, so a language change needs no reload
         cat:s && cat[s.category_id] ? cat[s.category_id].name : '', sub:s ? s.name : '',
         created:p.created_at, lastChange, events:evs,
         reject:r.status === 'rejected' ? { reason:p.reject_reason, note:p.reject_note } : null,
@@ -129,7 +130,8 @@
     const li = el('li', 'mr' + (it.changed ? ' changed' : '') + (openId === it.id ? ' open' : ''));
     li.style.setProperty('--i', Math.min(n, 8));
     const head = el('button', 'mr-head'); head.type = 'button'; head.setAttribute('aria-expanded', openId === it.id);
-    head.append(el('span', 'mr-num', '№' + it.number), el('h2', 'mr-title', it.title), el('span', 'mr-sub', [it.cat, it.sub].filter(Boolean).join(' · ')));
+    const catLine = [CS.catName(it.cat), CS.subName(it.sub)].filter(Boolean).join(' · ');
+    head.append(el('span', 'mr-num', '№' + it.number), el('h2', 'mr-title', it.title), el('span', 'mr-sub', catLine));
     const right = el('span', 'mr-right');
     if (it.changed) right.append(el('span', 'badge-new', CS.t('changed')));
     right.append(pill(it.status, it.review));

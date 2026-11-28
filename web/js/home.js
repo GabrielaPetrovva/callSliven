@@ -141,7 +141,7 @@
     // names and texts from the database go in as text, never as HTML (SEC-5)
     const where = el('span', 'r-where');
     where.innerHTML = PIN;
-    const place = r.out_address || r.out_subcategory || '';
+    const place = r.out_address || PUB.subName(r.out_subcategory);
     where.append((place ? place + ' · ' : '') + CS.t('submitted') + ' ' + PUB.ago(r.out_created_at));
     body.append(meta, el('h3', null, r.out_title), where);
     const prog = el('div', 'progress');

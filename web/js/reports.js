@@ -181,8 +181,8 @@
     li.innerHTML = `<span class="r-ico">${PUB.icon(r.out_category)}</span><h2><a></a></h2><span class="r-sub"></span><div class="r-meta"></div>`;
     const a = $('h2 a', li); a.href = `report.html?number=${r.out_number}`; a.textContent = r.out_title;
     li.insertBefore(PUB.pill(r.out_status), $('.r-sub', li));
-    // the category follows the chosen language; subcategories exist only in Bulgarian
-    $('.r-sub', li).textContent = [PUB.catName(r.out_category), r.out_subcategory].filter(Boolean).join(' · ');
+    // category and subcategory follow the chosen language; what the citizen wrote stays as written
+    $('.r-sub', li).textContent = PUB.catLine(r.out_category, r.out_subcategory);
     const meta = $('.r-meta', li);
     const m = (svg, text) => { const s = document.createElement('span'); s.className = 'm'; s.innerHTML = svg; s.append(text); meta.append(s); };
     if (r.out_address) m('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>', r.out_address);
