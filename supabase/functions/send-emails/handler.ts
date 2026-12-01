@@ -14,6 +14,7 @@ export interface Deps {
 
 const BATCH = 10;
 const GAP_MS = 600; // Resend позволява около 2 заявки в секунда
+const RESEND_API = "https://api.resend.com";
 
 interface SendResult {
   ok: boolean;
@@ -31,8 +32,10 @@ async function sendViaResend(deps: Deps, to: string, mail: Mail, idemKey: string
   };
   const replyTo = deps.env("REPLY_TO");
   if (replyTo) body.reply_to = replyTo;
+  // RESEND_API_URL е само за локалния e2e тест (фалшив Resend на компютъра). В Supabase не се задава.
+  const base = (deps.env("RESEND_API_URL") || RESEND_API).replace(/\/+$/, "");
   try {
-    const res = await deps.fetch("https://api.resend.com/emails", {
+    const res = await deps.fetch(`${base}/emails`, {
       method: "POST",
       headers: {
         "Authorization": `Bearer ${deps.env("RESEND_API_KEY")}`,
