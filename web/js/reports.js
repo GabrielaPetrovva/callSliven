@@ -1,6 +1,7 @@
 /* CallSliven — public reports: list + map (PUB-1…3). Only real data:
    list   → search_public_reports (search, category, status, place, period, sort; 20 per page, up to 50)
-   map    → public_map_points (up to 500 newest points with the same filters)
+   map    → public_map_points (up to 500 newest points with the same filters); close pins are grouped
+            (Leaflet.markercluster, PUB-1): a group shows how many reports it holds and, in its ring, the mix of statuses
    places → public_settlements (places that have public reports; the count follows the other filters, migration 032)
    Filters stay in the URL, e.g. reports.html?cat=3&status=new,in_progress&place=Кермен&period=30&sort=updated&q=дупка */
 (() => {
@@ -20,6 +21,7 @@
       legendTip:'Покажи само сигналите с този статус',
       p7:'7 дни', p30:'30 дни', pAll:'Всички', clear:'Изчисти филтрите', activeN:n => `${n} ${n === 1 ? 'активен филтър' : 'активни филтъра'}`,
       more:'Покажи още', moreN:n => `+ още ${n} ${n === 1 ? 'сигнал' : 'сигнала'} за същото`, open:'Отвори сигнала',
+      clusterTip:n => `${n} сигнала на това място. Кликни, за да приближиш.`,
       approx:'Местата са показани приблизително.', showMap:'Карта', showList:'Списък',
       noneT:'Още няма публични сигнали', noneX:'Когато граждани подадат сигнали и те минат проверка, ще ги видиш тук и на картата.',
       emptyT:'Няма сигнали по тези филтри', emptyX:'Опитай друга категория, статус, място или период, или изчисти филтрите.',
@@ -38,6 +40,7 @@
       legendTip:'Show only reports with this status',
       p7:'7 days', p30:'30 days', pAll:'All', clear:'Clear filters', activeN:n => `${n} active ${n === 1 ? 'filter' : 'filters'}`,
       more:'Show more', moreN:n => `+ ${n} more ${n === 1 ? 'report' : 'reports'} about the same`, open:'Open report',
+      clusterTip:n => `${n} reports in this area. Click to zoom in.`,
       approx:'Locations are shown approximately.', showMap:'Map', showList:'List',
       noneT:'No public reports yet', noneX:'When citizens submit reports and they pass review, you will see them here and on the map.',
       emptyT:'No reports match these filters', emptyX:'Try another category, status, place or period, or clear the filters.',
@@ -225,20 +228,63 @@
 
   /* ═════════ Map ═════════ */
   let map = null, layer = null, mapSeq = 0, points = [];
+
+  // PUB-1: a group of close pins. The ring shows the share of each status, in the same colours as the pins.
+  function clusterIcon(cluster) {
+    const kids = cluster.getAllChildMarkers(), n = kids.length;
+    const count = {};
+    kids.forEach(m => { const s = m.options.status || 'new'; count[s] = (count[s] || 0) + 1; });
+    let from = 0;
+    const stops = PUB.STATUSES.filter(s => count[s]).map(s => {
+      const to = from + count[s] / n * 360;
+      const part = `${PUB.COLORS[s]} ${from.toFixed(1)}deg ${to.toFixed(1)}deg`;
+      from = to;
+      return part;
+    });
+    const size = n < 10 ? 42 : n < 50 ? 50 : 58;
+    return L.divIcon({
+      className:'cl-wrap',
+      html:`<span class="cl${n >= 10 ? ' big' : ''}" style="--s:${size}px;--ring:conic-gradient(${stops.join(',')})"><b>${n}</b></span>`,
+      iconSize:[size, size]
+    });
+  }
+
   function initMap() {
     if (!window.L) { $('#map').textContent = CS.t('mapFail'); return; }
-    map = L.map('map', { scrollWheelZoom:true }).setView([42.6822, 26.3228], 13);
+    // maxZoom is set on the map itself: the grouping needs it even before the tiles have loaded
+    map = L.map('map', { scrollWheelZoom:true, maxZoom:19 }).setView([42.6822, 26.3228], 13);
     CS.tiles(map);
-    layer = L.featureGroup().addTo(map);
+    // without the grouping library (it didn't load) the pins are shown one by one, as before
+    layer = L.markerClusterGroup ? L.markerClusterGroup({
+      maxClusterRadius:z => (z >= 16 ? 36 : 52),
+      showCoverageOnHover:false,
+      spiderfyOnMaxZoom:true,
+      disableClusteringAtZoom:19,
+      chunkedLoading:true,
+      animate:!CS.reduce,
+      iconCreateFunction:clusterIcon
+    }) : L.featureGroup();
+    layer.addTo(map);
+    // a group has no text of its own: give it one for screen readers and the mouse tooltip
+    if (layer.on) layer.on('animationend spiderfied unspiderfied', labelClusters);
+    map.on('zoomend moveend', labelClusters);
+  }
+  function labelClusters() {
+    $$('#map .cl-wrap').forEach(el => {
+      const n = ($('b', el) || {}).textContent;
+      if (!n) return;
+      const t = CS.t('clusterTip')(n);
+      el.setAttribute('title', t); el.setAttribute('aria-label', t); el.setAttribute('role', 'button');
+    });
   }
   // draws the last loaded points; called again on a language change so the popups follow it
   function drawMap(fit) {
     if (!map) return;
     layer.clearLayers();
-    points.forEach(r => {
+    const markers = points.map(r => {
       const icon = L.divIcon({ className:'pin-wrap', html:`<span class="pin" style="--c:${PUB.COLORS[r.out_status] || PUB.COLORS.new}">${PUB.icon(r.out_category)}</span>`,
         iconSize:[38, 38], iconAnchor:[19, 46], popupAnchor:[0, -44] });
-      const mk = L.marker([r.out_lat, r.out_lng], { icon, keyboard:true, title:r.out_title, riseOnHover:true });
+      const mk = L.marker([r.out_lat, r.out_lng], { icon, keyboard:true, title:r.out_title, riseOnHover:true, status:r.out_status });
       const pop = document.createElement('div');
       const c = document.createElement('span'); c.className = 'pop-cat'; c.textContent = PUB.catName(r.out_category);
       const t = document.createElement('span'); t.className = 'pop-title'; t.textContent = r.out_title;
@@ -246,9 +292,11 @@
       const a = document.createElement('a'); a.className = 'pop-link'; a.href = `report.html?number=${r.out_number}`; a.textContent = CS.t('open') + ' →';
       f.append(PUB.pill(r.out_status), a); pop.append(c, t, f);
       mk.bindPopup(pop);
-      mk.addTo(layer);
+      return mk;
     });
-    if (fit && layer.getLayers().length) map.fitBounds(layer.getBounds().pad(0.2), { maxZoom:16 });
+    if (layer.addLayers) layer.addLayers(markers); else markers.forEach(mk => mk.addTo(layer));
+    if (fit && markers.length) map.fitBounds(layer.getBounds().pad(0.2), { maxZoom:16 });
+    setTimeout(labelClusters, 0);
   }
   async function loadMap(fit) {
     if (!map) return;

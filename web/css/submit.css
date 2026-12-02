@@ -73,6 +73,32 @@
 .dups a:hover{box-shadow:0 0 0 2px #E8C766}
 .dups a span,.dups .dup-item span{color:var(--muted);font-weight:500;white-space:nowrap}
 
+/* ═════════ 2a. Search by address (SUB-3) ═════════
+   The list opens over the map; the map keeps its own layers inside (isolation in CS.tiles), so it stays below. */
+.addr{position:relative;display:flex;flex-direction:column;gap:8px;z-index:5}
+.addr-control{position:relative}
+.addr .input{padding-right:48px}
+.addr-spin{position:absolute;right:16px;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;border:2px solid var(--g-200);border-top-color:var(--g-700);opacity:0;pointer-events:none;transition:opacity .2s}
+.addr.busy .addr-spin{opacity:1;animation:addr-spin .8s linear infinite}
+@keyframes addr-spin{to{transform:rotate(360deg)}}
+.addr-list{position:absolute;top:calc(100% + 6px);left:0;right:0;margin:0;padding:6px;list-style:none;background:#fff;border:1.5px solid var(--line);border-radius:16px;
+  box-shadow:0 22px 44px -20px rgba(18,38,27,.45);max-height:330px;overflow:auto;animation:rise .25s var(--ease)}
+.addr-list[hidden]{display:none}
+.addr-opt{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:12px;cursor:pointer;transition:background .2s}
+.addr-opt:hover,.addr-opt[aria-selected="true"]{background:var(--g-50)}
+.addr-opt[aria-selected="true"]{box-shadow:inset 0 0 0 1.5px var(--g-200)}
+.addr-ico{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;background:var(--g-100);color:var(--g-800)}
+.addr-opt.place .addr-ico{background:linear-gradient(140deg,var(--g-500),var(--g-700));color:#fff}
+.addr-ico svg{width:18px;height:18px}
+.addr-txt{display:flex;flex-direction:column;min-width:0}
+.addr-txt b{font-weight:600;font-size:15px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addr-txt small{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addr-txt small:empty{display:none}
+.addr-msg{margin:0;font-size:13.5px;color:var(--muted)}
+.addr-msg[hidden]{display:none}
+.addr-msg.warn{color:#8A5A00}
+.addr-msg.info{color:var(--g-800)}
+
 /* ═════════ 3. Description and photos ═════════ */
 .label .count{font-weight:500;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .label .count.bad{color:var(--danger)}
@@ -129,4 +155,4 @@
   .sub .tags{justify-content:flex-start}
   .step-nav .btn{flex:1}
 }
-@media (prefers-reduced-motion:reduce){ .done-card .done-ico,.done-card .done-ico::before,.ph,.subs-wrap,.dups{animation:none} }
+@media (prefers-reduced-motion:reduce){ .done-card .done-ico,.done-card .done-ico::before,.ph,.subs-wrap,.dups,.addr-list{animation:none} .addr.busy .addr-spin{animation-duration:2.4s} }

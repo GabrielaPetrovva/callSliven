@@ -7,7 +7,8 @@
 <title>Подай сигнал · CallSliven</title>
 <!--
   CallSliven — submit a report (SUB-1…17). Only for logged-in users.
-  Talks to: Storage bucket report-photos (tmp/<user>/<key>/), RPC find_nearby_reports, Edge Function submit-report.
+  Talks to: Storage bucket report-photos (tmp/<user>/<key>/), RPC find_nearby_reports, Edge Functions submit-report
+  and geocode-search (address search, SUB-3/SUB-4).
   Styles: fonts.css, base.css, profile.css (fields, cards), leaflet.css, submit.css. Scripts: leaflet, common.js, submit.js.
 -->
 <link rel="stylesheet" href="css/fonts.css">
@@ -91,7 +92,19 @@
     <section class="card step" data-step="2" aria-labelledby="h2s" hidden>
       <h2 id="h2s" data-i18n="q2">Къде е?</h2>
       <div class="alert" id="a2" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
-      <p class="hint" data-i18n="mapHint">Кликни на картата или премести маркера точно на мястото на проблема.</p>
+      <!-- SUB-3: search by address; suggestions come from the Edge Function geocode-search (only places in the municipality) -->
+      <div class="addr" id="addr-box">
+        <label class="label" for="addr" data-i18n="addrLabel">Търси адрес</label>
+        <div class="control addr-control">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input class="input" id="addr" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="addr-list"
+                 autocomplete="off" spellcheck="false" maxlength="100" enterkeyhint="search" data-i18n-ph="addrPh" placeholder="Улица и номер или населено място">
+          <span class="addr-spin" aria-hidden="true"></span>
+        </div>
+        <ul class="addr-list" id="addr-list" role="listbox" data-i18n-aria="addrLabel" aria-label="Търси адрес" hidden></ul>
+        <p class="addr-msg" id="addr-msg" role="status" aria-live="polite" hidden></p>
+      </div>
+      <p class="hint" data-i18n="mapHint">Потърси адреса, кликни на картата или премести маркера точно на мястото на проблема.</p>
       <div class="map-tools">
         <button type="button" class="btn btn-soft" id="gps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg><span data-i18n="gps">Моето местоположение</span></button>
         <span class="coords" id="coords"></span>

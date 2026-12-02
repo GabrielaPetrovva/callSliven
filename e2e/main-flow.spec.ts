@@ -51,9 +51,14 @@ test('основен сценарий: регистрация → сигнал �
     await page.locator('.sub', { hasText: 'Опасна дупка на улица' }).click();
     await page.locator('.step[data-step="1"] [data-next]').click();
 
-    // 2. Място: клик в центъра на картата (центърът на Сливен) и потвърждение
+    // 2. Място: търсене по адрес (SUB-3, geocode-search). Без ключ за Geoapify излизат само населените места от базата.
     await expect(page.locator('.step[data-step="2"]')).toBeVisible();
     await expect(page.locator('#map.leaflet-container')).toBeVisible();
+    await page.locator('#addr').pressSequentially('Сливен', { delay: 40 });
+    await page.locator('.addr-opt.place', { hasText: 'Сливен' }).click();
+    await expect(page.locator('#coords')).toContainText('42.68');
+    await expect(page.locator('#confirm')).not.toBeChecked();          // мястото пак трябва да се потвърди
+    // после клик на картата, както прави човек, който уточнява мястото
     await page.locator('#map').click();
     await expect(page.locator('#coords')).not.toBeEmpty();
     await page.locator('#confirm + .box').click();
@@ -157,6 +162,9 @@ test('основен сценарий: регистрация → сигнал �
     await expect(vp.locator('body')).toContainText('Изпратен');
     await expect(vp.locator('body')).not.toContainText('0888');
     await expect(vp.locator('body')).not.toContainText(citizen.last);
+    // „Сигнали“: сигналът е на картата (като точка или в група, PUB-1)
+    await vp.goto('/reports.html');
+    await expect(vp.locator('#map .pin-wrap, #map .cl-wrap').first()).toBeVisible({ timeout: 20_000 });
     await pub.close();
   });
 

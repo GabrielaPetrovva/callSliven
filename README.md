@@ -8,6 +8,7 @@
 Обхват на MVP: [`docs/MVP.md`](docs/MVP.md).
 Как работи системата и докъде е стигнала работата: [`docs/PROJECT.md`](docs/PROJECT.md).
 Сайтът и страниците му: [`web/README.md`](web/README.md).
+Автоматичният тест на основния сценарий: [`e2e/README.md`](e2e/README.md).
 
 ## Структура
 
@@ -15,14 +16,17 @@
 web/                     сайтът: HTML, CSS, JS без фреймуърк (виж web/README.md)
 firebase.json            Firebase Hosting: публикува web/ със CSP и защитните заглавки
 supabase/
-  migrations/            001–031: схема, RLS, функции, планирани задачи (пускат се по ред)
+  migrations/            001–033: схема, RLS, функции, планирани задачи (пускат се по ред)
   functions/
     submit-report/       подаване на сигнал: Turnstile, лимити, снимки без EXIF, адрес и населено място, пречистване на текста
+    geocode-search/      търсене по адрес във формата: Geoapify + населените места, само в общината, с лимит (033)
     send-emails/         опашките с писма към институции и граждани (pg_cron всяка минута)
     resend-webhook/      статус на доставката от Resend (подписът се проверява)
     maintenance/         нощна поддръжка: стари временни снимки, снимки на обезличени сигнали, проверка на базата
   tests/                 SQL тестове за правата и функциите (пускат се в SQL Editor)
-  config.toml            настройки за локален Supabase
+  templates/             писмото с кода за регистрация за локалния Supabase (e2e)
+  config.toml            настройки за локален Supabase (e2e)
+e2e/                     Playwright тест на основния сценарий срещу локален Supabase (виж e2e/README.md)
 tools/
   dev-submit.html        ръчен тест на submit-report
   geocoder-test.html     какъв адрес и населено място записва submit-report за дадена точка (без да създава сигнал)
@@ -37,7 +41,8 @@ docs/
 ## Технологии
 
 Supabase (Postgres 17 с PostGIS, pg_trgm, pg_cron, pgcrypto; Auth; Storage; Edge Functions на Deno),
-Cloudflare Turnstile, Resend, Geoapify, Leaflet с MapTiler / CARTO / OpenStreetMap, Firebase Hosting.
+Cloudflare Turnstile, Resend, Geoapify, Leaflet (с Leaflet.markercluster) с MapTiler / CARTO / OpenStreetMap,
+Firebase Hosting. Playwright за теста на основния сценарий.
 
 ## Локално
 
@@ -50,6 +55,8 @@ Cloudflare Turnstile, Resend, Geoapify, Leaflet с MapTiler / CARTO / OpenStreet
 cd supabase/functions
 deno test
 ```
+
+Тестът на основния сценарий (Docker Desktop, локален Supabase и Playwright): виж `e2e/README.md`.
 
 ## База данни
 
@@ -72,16 +79,18 @@ SQL тестовете в `supabase/tests/` създават тестови да
 
 ```
 npx supabase functions deploy submit-report
+npx supabase functions deploy geocode-search
 npx supabase functions deploy send-emails --no-verify-jwt
 npx supabase functions deploy resend-webhook --no-verify-jwt
 npx supabase functions deploy maintenance --no-verify-jwt
 ```
 
-`send-emails` и `maintenance` се викат от pg_cron с `CRON_SECRET`, а `resend-webhook` от Resend с подпис, затова са без
-проверка на потребителски токен. `send-emails` ползва филтъра от `submit-report/lib.ts`, затова се публикува с CLI,
-а не от редактора в Dashboard. Тайните (Resend, Turnstile, Geoapify, `CRON_SECRET`, `ALLOWED_ORIGINS`) са само в
-Supabase → Edge Functions → Secrets; `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` Supabase подава сам.
-pg_cron чете адреса на проекта и `cron_secret` от Vault.
+`submit-report` и `geocode-search` се викат от сайта с токена на влезлия потребител. `send-emails` и `maintenance` се
+викат от pg_cron с `CRON_SECRET`, а `resend-webhook` от Resend с подпис, затова са без проверка на потребителски токен.
+`send-emails` ползва филтъра от `submit-report/lib.ts`, затова се публикува с CLI, а не от редактора в Dashboard.
+Тайните (Resend, Turnstile, Geoapify, `CRON_SECRET`, `ALLOWED_ORIGINS`) са само в Supabase → Edge Functions → Secrets;
+`SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` Supabase подава сам. `geocode-search` ползва същите `GEOAPIFY_API_KEY`
+и `ALLOWED_ORIGINS` като `submit-report`. pg_cron чете адреса на проекта и `cron_secret` от Vault.
 
 ## Резервни копия (SEC-9)
 

@@ -17,9 +17,9 @@
 |---|---|---|---|
 | `index.html` | Начална страница | всички | `search_public_reports` (4 най-нови), `categories` за чиповете |
 | `auth.html` | Вход, регистрация с код, забравена парола, втори фактор (`#login`, `#register`, `#forgot`) | всички | Supabase Auth |
-| `reports.html` | Всички сигнали: търсене, категория, статус, населено място, период, сортиране + карта. Филтрите са в адреса, напр. `reports.html?cat=3&status=new,in_progress&place=Кермен&period=30` | всички | `search_public_reports`, `public_map_points`, `public_settlements` |
+| `reports.html` | Всички сигнали: търсене, категория, статус, населено място, период, сортиране + карта с групиране на близките точки. Филтрите са в адреса, напр. `reports.html?cat=3&status=new,in_progress&place=Кермен&period=30` | всички | `search_public_reports`, `public_map_points`, `public_settlements` |
 | `report.html` | Един сигнал: `report.html?number=12` | всички | `get_public_report` |
-| `submit.html` | Подаване на сигнал на 4 стъпки | влязъл | `categories`, `subcategories`, `find_nearby_reports`, Storage `report-photos`, Edge Function `submit-report` |
+| `submit.html` | Подаване на сигнал на 4 стъпки, с търсене по адрес на картата | влязъл | `categories`, `subcategories`, `find_nearby_reports`, Storage `report-photos`, Edge Functions `geocode-search` и `submit-report` |
 | `my-reports.html` | Моите сигнали, оттегляне | влязъл | `report_private`, `reports`, `report_events` (през RLS), `withdraw_report` |
 | `profile.html` | Име, фамилия, телефон, смяна на имейл, изтриване на профила | влязъл | `profiles`, Supabase Auth, `delete_my_account` |
 | `mfa-setup.html` | Настройка на втори фактор (TOTP) | служители | Supabase Auth MFA |
@@ -40,6 +40,27 @@
   от списъка с 47-те места в общината (`nearest_settlement`, миграция 030), ако точката е в някое от тях, иначе от геокодера.
 - Отхвърлени и оттеглени сигнали не са публични и не се появяват, каквото и да има в адреса.
 - На телефон падащите менюта са по две на ред, а периодът е последен.
+
+## Картата на сигналите: групиране (PUB-1)
+
+Близките точки се събират в група (Leaflet.markercluster 1.5.3, `vendor/leaflet.markercluster-1.5.3/`). Групата е бял
+кръг с броя на сигналите, а пръстенът около нея показва дела на всеки статус в цветовете на легендата. Клик върху група
+приближава картата; на най-близкото ниво точките, които са една върху друга, се разпръскват. Групите имат текст за
+екранните четци („N сигнала на това място“). Стиловете са в `css/cluster.css`. Ако библиотеката не се зареди,
+картата показва точките една по една, както преди.
+
+## Търсене по адрес във формата (SUB-3, SUB-4)
+
+Във втората стъпка на `submit.html` над картата има поле „Търси адрес“. От 3 букви нататък, след кратка пауза в писането,
+сайтът пита Edge Function `geocode-search` с токена на влезлия потребител. Функцията връща до 6 предложения:
+първо населените места от базата (030), после адреси от Geoapify, **само в границата на общината**. Ключът за Geoapify
+е само във функцията. Изборът само премества маркера (и приближава картата): мястото пак трябва да се потвърди с отметката.
+
+- Клавиатура: стрелки нагоре и надолу, Enter избира, Esc затваря. Полето е `combobox` със списък `listbox`.
+- Лимит (миграция 033): 30 търсения в минута и 200 на час на човек, 2500 на денонощие за всички. При лимита се показва
+  бележка да се сложи маркерът на ръка.
+- Ако Geoapify не отговаря, остават населените места, а при празен резултат бележката казва маркерът да се сложи на ръка.
+- Текстът на търсенето не се записва никъде. В базата остава само кой и кога е търсил, за 24 часа (за лимита).
 
 ## Профил (`profile.html`)
 
@@ -108,8 +129,9 @@
 `firebase.json` дава на всяка страница CSP и другите защитни заглавки (SEC-3):
 
 - **Скриптове** само от сайта и от `challenges.cloudflare.com` (Turnstile). Вграден `<script>`, `onclick` и `eval` не работят.
-- **Стилове** допускат `'unsafe-inline'`, защото маркерите на картата взимат цвета си от `style="--c:…"`.
-- **Заявки** (`connect-src`) само към Supabase и Turnstile. **Картинки** (`img-src`) от сайта, Supabase, MapTiler, CARTO, OSM, `data:` и `blob:`.
+- **Стилове** допускат `'unsafe-inline'`, защото маркерите и групите на картата взимат цвета си от `style="--c:…"`.
+- **Заявки** (`connect-src`) само към Supabase и Turnstile. Търсенето по адрес също минава през Supabase (`geocode-search`),
+  затова Geoapify не е нужен в CSP. **Картинки** (`img-src`) от сайта, Supabase, MapTiler, CARTO, OSM, `data:` и `blob:`.
 - HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy` (местоположение само за сайта), COOP.
 - **Кеш:** HTML, `js/` и `css/` се проверяват при всяко отваряне; `vendor/` и `fonts/` се пазят година.
 
@@ -128,9 +150,10 @@ css/
   legal.css       privacy и terms
   profile.css     полета, карти, съобщения (profile, submit, my-reports, admin, super-admin);
                   стиловете за имейла и изтриването са само под #email-card, #del-card и #deleted
-  submit.css      формата за сигнал
+  submit.css      формата за сигнал (и търсенето по адрес)
   my-reports.css  моите сигнали
   reports.css     списък, филтри и карта
+  cluster.css     групите от точки на картата на „Сигнали“
   report.css      един сигнал
   admin.css       админ панел (ползва се и от super-admin)
   super-admin.css само за super-admin: раздели, акаунти, изпращане, журнал
@@ -145,7 +168,8 @@ js/
   legal.js        privacy и terms (бутон „нагоре“)
   home.js, auth.js, reports.js, report.js, submit.js, my-reports.js, profile.js, mfa-setup.js,
   admin.js, super-admin.js, help.js, letters.js — по един за страница
-vendor/           самохостнати библиотеки с фиксирани версии: Leaflet 1.9.4, supabase-js 2.118.0
+vendor/           самохостнати библиотеки с фиксирани версии: Leaflet 1.9.4, Leaflet.markercluster 1.5.3 (MIT),
+                  supabase-js 2.118.0
 assets/           снимки: gerb.png, slide-1..3.jpg, why-bg.jpg, auth.jpg
 fonts/            Rubik (latin, cyrillic; 400–700)
 ```
@@ -173,7 +197,7 @@ fonts/            Rubik (latin, cyrillic; 400–700)
 ## Настройки (`js/config.js`)
 
 Всичко в този файл е **публично по замисъл** — браузърът има нужда от него. Тайните ключове
-(`service_role`, Turnstile secret, Resend) са само в Supabase и никога не са тук.
+(`service_role`, Turnstile secret, Resend, Geoapify) са само в Supabase и никога не са тук.
 
 | Ключ | Какво е |
 |---|---|
@@ -184,9 +208,9 @@ fonts/            Rubik (latin, cyrillic; 400–700)
 
 Картата: MapTiler (ако има ключ) → CARTO → OpenStreetMap. Ако един доставчик не отговаря, автоматично се пробва следващият.
 
-Извън `config.js`: адресите, от които `submit-report` приема заявки, са в тайната `ALLOWED_ORIGINS` в Supabase
-(сега `https://callsliven.app`, `https://call-sliven.web.app` и локалните адреси), а Site URL и Redirect URLs за входа са
-в Supabase → Authentication → URL Configuration. Нов адрес на сайта трябва да се добави и на двете места.
+Извън `config.js`: адресите, от които `submit-report` и `geocode-search` приемат заявки, са в тайната `ALLOWED_ORIGINS`
+в Supabase (сега `https://callsliven.app`, `https://call-sliven.web.app` и локалните адреси), а Site URL и Redirect URLs
+за входа са в Supabase → Authentication → URL Configuration. Нов адрес на сайта трябва да се добави и на двете места.
 
 Долу на всяка страница, под „Контакт“, е `privacy@callsliven.app` и бележката, че сайтът е дипломен проект, а не
 официален сайт на Община Сливен (текстът `addr` в `common.js`).

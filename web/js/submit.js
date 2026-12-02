@@ -1,6 +1,7 @@
 /* CallSliven — submit a report (MVP SUB-1…17).
    1. category → subcategory (from the database: default_priority, requires_photo, hide_exact_address)
-   2. place on the map: click, drag or GPS with an accuracy circle; confirmation is required; nearby duplicates
+   2. place on the map: search by address (SUB-3, Edge Function geocode-search), click, drag or GPS with an accuracy
+      circle; confirmation is required; nearby duplicates
    3. title, description and up to 3 photos (shrunk in the browser, uploaded to tmp/<user>/<key>/)
    4. review, Turnstile, then the Edge Function submit-report does all checks on the server.
    What the visitor typed is kept in sessionStorage (not the photos). */
@@ -15,6 +16,7 @@
   const CENTER = [42.6824, 26.3229];                          // Sliven centre
   const AREA = [[42.30, 25.75], [42.95, 26.85]];               // a little wider than the municipality; the exact border is checked on the server
   const DRAFT_KEY = 'cs_submit_draft', KEY_TTL = 24 * 3600e3;  // SUB-13: one key per form, valid 24 h
+  const ADDR_MIN = 3, ADDR_WAIT = 350;                         // SUB-3: search from 3 letters, after a short pause in typing
 
   CS.addStrings({
     bg: {
@@ -24,9 +26,14 @@
       next:'Напред', back:'Назад', send:'Изпрати сигнала',
       tPhoto:'нужна е снимка', tHidden:'точното място не се публикува',
       n112t:'Има ли опасност за хора в момента?', n112d:'Звънни на 112. Сигналът тук не стига веднага до спешните служби.',
-      mapHint:'Кликни на картата или премести маркера точно на мястото на проблема.', gps:'Моето местоположение', gpsBusy:'Търся…',
+      mapHint:'Потърси адреса, кликни на картата или премести маркера точно на мястото на проблема.', gps:'Моето местоположение', gpsBusy:'Търся…',
       accuracy:m => `точност ±${m} м`, hideNote:'За тази категория публично се показват само улицата или кварталът, не точното място.',
       confirm:'Потвърждавам, че маркерът е на мястото на проблема.',
+      addrLabel:'Търси адрес', addrPh:'Улица и номер или населено място, напр. Хаджи Димитър 15',
+      addrPlace:'населено място', addrPicked:'Маркерът е на адреса. Провери го и го премести точно на мястото, ако е нужно.',
+      addrNone:'Не намерихме такова място в община Сливен. Опитай по-кратко (само улицата) или сложи маркера на картата.',
+      addrDown:'Търсенето по адрес не работи в момента. Сложи маркера на картата.',
+      addrLimit:'Търсиш твърде често. Изчакай минута или сложи маркера на картата.',
       dupT:'Наблизо вече има подобни сигнали', dupD:'Ако е същият проблем, не е нужно да подаваш нов. Можеш да го следиш оттук.', meters:m => `${m} м`,
       fTitle:'Заглавие', fDesc:'Описание', fPhotos:'Снимки', optional:'по желание', required:'задължително за тази категория',
       titlePh:'напр. Дупка на пешеходна пътека', descPh:'Какво точно виждаш, откога е и защо е опасно или неудобно.',
@@ -66,9 +73,14 @@
       next:'Next', back:'Back', send:'Send the report',
       tPhoto:'photo needed', tHidden:'exact place not published',
       n112t:'Is anyone in danger right now?', n112d:"Call 112. A report here doesn't reach the emergency services straight away.",
-      mapHint:'Click on the map or drag the marker to the exact place of the problem.', gps:'My location', gpsBusy:'Locating…',
+      mapHint:'Search for the address, click on the map or drag the marker to the exact place of the problem.', gps:'My location', gpsBusy:'Locating…',
       accuracy:m => `accuracy ±${m} m`, hideNote:'For this category only the street or neighbourhood is shown publicly, not the exact place.',
       confirm:'I confirm the marker is at the place of the problem.',
+      addrLabel:'Search for an address', addrPh:'Street and number, or a town or village, e.g. Hadzhi Dimitar 15',
+      addrPlace:'town or village', addrPicked:'The marker is at the address. Check it and move it to the exact place if needed.',
+      addrNone:"We couldn't find this place in Sliven Municipality. Try something shorter (just the street) or place the marker on the map.",
+      addrDown:"Address search isn't working right now. Place the marker on the map.",
+      addrLimit:'You are searching too often. Wait a minute or place the marker on the map.',
       dupT:'There are similar reports nearby', dupD:"If it's the same problem, you don't need a new report. You can follow it here.", meters:m => `${m} m`,
       fTitle:'Title', fDesc:'Description', fPhotos:'Photos', optional:'optional', required:'required for this category',
       titlePh:'e.g. Pothole on a zebra crossing', descPh:"What exactly you see, since when, and why it's dangerous or inconvenient.",
@@ -284,6 +296,105 @@
     { enableHighAccuracy:true, timeout:15000, maximumAge:30000 });
   });
   $('#confirm').addEventListener('change', e => { st.confirmed = e.target.checked; save(); $('#confirm-field').classList.remove('invalid'); });
+
+  /* ═════════ 2a. Search by address (SUB-3, SUB-4) ═════════
+     The Edge Function geocode-search asks Geoapify (the key stays on the server) and the database (the 47 towns
+     and villages, the municipality border). It has a limit per person. Picking a result only moves the marker:
+     the visitor still checks it and confirms the place, as with a click or GPS. */
+  const addr = $('#addr'), addrBox = $('#addr-box'), addrList = $('#addr-list'), addrMsg = $('#addr-msg');
+  let addrResults = [], addrActive = -1, addrSeq = 0, addrTimer = null, addrCtl = null, addrMsgState = null;
+  const ADDR_ICO = {
+    address:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+    place:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10l4-3 4 3v11M13 21V6l3-2 3 2v15M8 13h2M8 17h2M15.5 10h1M15.5 14h1"/></svg>'
+  };
+  function addrSetMsg(key, tone) {
+    addrMsgState = key ? { key, tone } : null;
+    addrMsg.hidden = !key;
+    addrMsg.className = 'addr-msg' + (tone ? ' ' + tone : '');
+    addrMsg.textContent = key ? CS.t(key) : '';
+  }
+  function addrRender() {
+    addrList.innerHTML = '';
+    addrResults.forEach((r, i) => {
+      const li = document.createElement('li');
+      li.id = 'addr-opt-' + i; li.className = 'addr-opt' + (r.kind === 'place' ? ' place' : '');
+      li.setAttribute('role', 'option'); li.setAttribute('aria-selected', i === addrActive);
+      li.innerHTML = `<span class="addr-ico">${ADDR_ICO[r.kind === 'place' ? 'place' : 'address']}</span><span class="addr-txt"><b></b><small></small></span>`;
+      $('b', li).textContent = r.label;                                          // text from the server goes in as text (SEC-5)
+      $('small', li).textContent = r.kind === 'place' ? CS.t('addrPlace') : (r.sub || '');
+      li.addEventListener('mousedown', e => e.preventDefault());                // keep the focus in the field
+      li.addEventListener('click', () => addrPick(i));
+      addrList.append(li);
+    });
+    const open = addrResults.length > 0;
+    addrList.hidden = !open;
+    addr.setAttribute('aria-expanded', open);
+    if (open && addrActive >= 0) {
+      addr.setAttribute('aria-activedescendant', 'addr-opt-' + addrActive);
+      $('#addr-opt-' + addrActive).scrollIntoView({ block:'nearest' });
+    } else addr.removeAttribute('aria-activedescendant');
+  }
+  function addrClose() {
+    addrList.hidden = true; addrActive = -1;
+    addr.setAttribute('aria-expanded', 'false'); addr.removeAttribute('aria-activedescendant');
+  }
+  async function addrSearch(q) {
+    const my = ++addrSeq;
+    if (addrCtl) addrCtl.abort();
+    addrCtl = new AbortController();
+    addrBox.classList.add('busy');
+    try {
+      const { data: { session } } = await ctx.sb.auth.getSession();
+      if (!session) return CS.requireUser();
+      const res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/geocode-search`, {
+        method:'POST', signal:addrCtl.signal,
+        headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.access_token, 'apikey':cfg.SUPABASE_ANON_KEY },
+        body:JSON.stringify({ q })
+      });
+      let body = {}; try { body = await res.json(); } catch (e) {}
+      if (my !== addrSeq) return;
+      if (res.status === 401) return CS.requireUser();
+      addrResults = res.ok && Array.isArray(body.results) ? body.results : [];
+      addrActive = -1; addrRender();
+      if (res.status === 429) addrSetMsg('addrLimit', 'warn');
+      else if (!res.ok) { console.warn('[CallSliven] geocode-search:', res.status, body); addrSetMsg('addrDown', 'warn'); }
+      else if (!addrResults.length) addrSetMsg(body.degraded ? 'addrDown' : 'addrNone', 'warn');
+      else addrSetMsg(null);
+    } catch (e) {
+      if (e.name === 'AbortError' || my !== addrSeq) return;
+      console.warn('[CallSliven] geocode-search:', e);
+      addrResults = []; addrRender(); addrSetMsg('addrDown', 'warn');
+    } finally {
+      if (my === addrSeq) addrBox.classList.remove('busy');
+    }
+  }
+  function addrPick(i) {
+    const r = addrResults[i]; if (!r) return;
+    addr.value = r.kind === 'place' ? r.label : [r.label, r.sub].filter(Boolean).join(', ');
+    addrClose();
+    if (!map) initMap();
+    if (!map) return;
+    if (accCircle) { accCircle.remove(); accCircle = null; }
+    placeMarker(r.lat, r.lng, true);                       // a new place: the confirmation must be ticked again
+    map.setView([st.lat, st.lng], r.kind === 'place' ? 15 : 18, { animate:!CS.reduce });
+    addrSetMsg('addrPicked', 'info');
+  }
+  addr.addEventListener('input', () => {
+    clearTimeout(addrTimer);
+    const q = addr.value.trim();
+    if (addrMsgState && addrMsgState.key !== 'addrLimit') addrSetMsg(null);
+    if (q.length < ADDR_MIN) { addrSeq++; if (addrCtl) addrCtl.abort(); addrBox.classList.remove('busy'); addrResults = []; addrRender(); return; }
+    addrTimer = setTimeout(() => addrSearch(q), ADDR_WAIT);
+  });
+  addr.addEventListener('keydown', e => {
+    const n = addrResults.length;
+    if (e.key === 'ArrowDown' && n) { e.preventDefault(); addrActive = (addrActive + 1) % n; addrRender(); }
+    else if (e.key === 'ArrowUp' && n) { e.preventDefault(); addrActive = (addrActive - 1 + n) % n; addrRender(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (addrActive >= 0) addrPick(addrActive); else if (n === 1) addrPick(0); }
+    else if (e.key === 'Escape' && !addrList.hidden) { e.preventDefault(); addrClose(); }
+  });
+  addr.addEventListener('focus', () => { if (addrResults.length) addrRender(); });
+  addr.addEventListener('blur', () => setTimeout(addrClose, 150));
 
   // SUB-10: nearby active public reports of the same category (find_nearby_reports, 50 m)
   let nearbyT = null, nearbySeq = 0;
@@ -513,6 +624,7 @@
     st = { step:1, cat:null, sub:null, lat:null, lng:null, confirmed:false, title:'', desc:'', key:uuid(), keyAt:Date.now() };
     photos = []; uploaded = { sig:null, paths:[] }; renderPhotos(); titleEl.value = ''; descEl.value = '';
     $('#confirm').checked = false; $('#dups').hidden = true;
+    addr.value = ''; addrSeq++; addrResults = []; addrRender(); addrSetMsg(null);
     if (marker) { marker.remove(); marker = null; } if (accCircle) { accCircle.remove(); accCircle = null; }
     if (map) map.setView(CENTER, 14);
     renderCats(); renderSubs(); renderCoords(); save(); go(1);
@@ -529,6 +641,8 @@
     if (st.step === 4) renderSummary();
     captcha.relang();
     if ($('#gps').disabled === false) $('span', $('#gps')).textContent = CS.t('gps');
+    if (addrResults.length && !addrList.hidden) addrRender();
+    if (addrMsgState) addrSetMsg(addrMsgState.key, addrMsgState.tone);
   });
 
   /* ═════════ Start ═════════ */

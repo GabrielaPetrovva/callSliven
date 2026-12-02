@@ -1,0 +1,17 @@
+/* CallSliven — grouped report pins on the map (PUB-1). Loads after vendor/leaflet.markercluster-1.5.3/MarkerCluster.css.
+   A group is a white circle with the number of reports inside a ring that shows the mix of statuses
+   (the same colours as the pins and the legend). Clicking a group zooms in; at the closest zoom the pins spread out. */
+.leaflet-marker-icon.cl-wrap{background:none;border:0}
+.cl{--s:44px;width:var(--s);height:var(--s);border-radius:50%;display:grid;place-items:center;background:var(--ring,#6B7A70);
+  box-shadow:0 10px 22px -10px rgba(18,38,27,.65),0 0 0 3px rgba(255,255,255,.85);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.cl b{width:calc(var(--s) - 12px);height:calc(var(--s) - 12px);border-radius:50%;display:grid;place-items:center;background:#fff;
+  color:#12261B;font-family:var(--sans,inherit);font-weight:700;font-size:14px;line-height:1;font-variant-numeric:tabular-nums}
+.cl.big b{font-size:15px}
+.cl-wrap:hover .cl,.cl-wrap:focus-visible .cl{transform:scale(1.1)}
+.cl-wrap:focus-visible{outline:none}
+.cl-wrap:focus-visible .cl{box-shadow:0 0 0 3px #fff,0 0 0 6px rgba(63,174,95,.55)}
+.leaflet-cluster-spider-leg{stroke:#1F7A3A;stroke-opacity:.55}
+@media (prefers-reduced-motion:reduce){
+  .cl{transition:none}
+  .leaflet-cluster-anim .leaflet-marker-icon,.leaflet-cluster-anim .leaflet-marker-shadow{transition:none}
+}
