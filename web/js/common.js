@@ -113,6 +113,46 @@
     ago(days) { return days <= 0 ? CS.t('today') : days === 1 ? CS.t('yesterday') : CS.t('daysAgo')(days); },
     date(d) { return d.toLocaleDateString(lang === 'bg' ? 'bg-BG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); },
     dateShort(d) { return d.toLocaleDateString(lang === 'bg' ? 'bg-BG' : 'en-GB', { day: 'numeric', month: 'short' }); },
+    /* ═════════ Motion (same timings as the motion section of base.css) ═════════
+       enter(el, kind)  shows an element (removes hidden) and plays a short entrance
+       leave(el, kind)  plays a short exit, then hides it; returns a promise
+       stagger(parent)  plays the entrance on the children one after another
+       kinds: fade, up, down, left, right, scale, blur. With prefers-reduced-motion nothing moves. */
+    motion: (() => {
+      const T = { micro:150, ctrl:200, menu:220, panel:280, modal:300, page:380 };
+      const OUT = 'cubic-bezier(.22,.8,.24,1)', IN = 'cubic-bezier(.4,0,1,1)';
+      const FROM = { fade:{}, up:{ transform:'translateY(10px)' }, down:{ transform:'translateY(-6px)' }, left:{ transform:'translateX(-14px)' },
+        right:{ transform:'translateX(14px)' }, scale:{ transform:'scale(.97)' }, blur:{ filter:'blur(6px)' } };
+      const TO = { fade:{}, up:{ transform:'translateY(6px)' }, down:{ transform:'translateY(6px)' }, left:{ transform:'translateX(-12px)' },
+        right:{ transform:'translateX(12px)' }, scale:{ transform:'scale(.98)' }, blur:{ filter:'blur(4px)' } };
+      // with prefers-reduced-motion only the fade stays: no slide, scale or blur
+      const still = el => !el.animate;
+      return {
+        T,
+        enter(el, kind = 'up', ms = T.panel) {
+          if (!el) return;
+          el.hidden = false;
+          if (still(el)) return;
+          const f = reduce ? {} : (FROM[kind] || FROM.fade);
+          el.animate([{ opacity:0, ...f }, { opacity:1, transform:'none', filter:'none' }], { duration:ms, easing:OUT });
+        },
+        leave(el, kind = 'fade', ms = T.micro + 30) {
+          return new Promise(done => {
+            if (!el || el.hidden) return done();
+            if (still(el)) { el.hidden = true; return done(); }
+            const t = reduce ? {} : (TO[kind] || TO.fade);
+            const a = el.animate([{ opacity:1 }, { opacity:0, ...t }], { duration:ms, easing:IN });
+            a.onfinish = a.oncancel = () => { el.hidden = true; done(); };
+          });
+        },
+        stagger(parent) {
+          if (!parent) return;
+          [...parent.children].forEach((c, i) => c.style.setProperty('--i', i));
+          parent.classList.remove('m-stagger'); void parent.offsetWidth; parent.classList.add('m-stagger');
+        }
+      };
+    })(),
+
     statusPill(i) {
       return `<span class="status ${STATUS_CLASS[i]}"><span class="s-dot"></span><span class="s-text">${CS.t(STATUS_KEYS[i])}</span></span>`;
     },
@@ -128,8 +168,10 @@
       document.dispatchEvent(new CustomEvent('cs:lang', { detail: lang }));
     },
 
-    /* Base map tiles: MapTiler (if a key is set in js/config.js) → CARTO light → OpenStreetMap.
-       If a provider keeps failing, the next one is tried automatically. */
+    /* Base map tiles: MapTiler (if a key is set in js/config.js) → CARTO light.
+       If MapTiler keeps failing, CARTO is tried automatically.
+       The OpenStreetMap tile server is not used: it blocks sites like ours ("Access blocked", 403)
+       and its usage policy does not allow it as a free tile service. The map data is still © OpenStreetMap. */
     tiles(map) {
       // Leaflet gives its layers z-index 400–1000. Keep them inside the map, or they cover the navigation
       // (z-index 60) — on phones the open menu showed the map on top of it. Every map on the site comes through here.
@@ -143,7 +185,6 @@
       });
       providers.push({ url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
         opt: { maxZoom: 19, subdomains: 'abcd', attribution: OSM + ' &copy; <a href="https://carto.com/attributions">CARTO</a>' } });
-      providers.push({ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opt: { maxZoom: 19, attribution: OSM } });
 
       let i = 0, layer = null, errors = 0, loaded = 0;
       const use = n => {
@@ -472,6 +513,7 @@
         p.consent_version = want;
         behind.forEach(e => { e.inert = false; });
         document.body.classList.remove('consent-open');
+        await CS.motion.leave(back, 'fade', CS.motion.T.modal - 60);   // the window fades out instead of vanishing
         back.remove();
         document.dispatchEvent(new CustomEvent('cs:consent', { detail: want }));
       });

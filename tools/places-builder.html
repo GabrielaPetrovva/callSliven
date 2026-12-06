@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CallSliven · квартали и известни места</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 1200px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+  h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+  label { display: block; margin: .8rem 0 .2rem; font-weight: 600; }
+  input[type=password], textarea { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; border: 1px solid #888; border-radius: 6px; }
+  textarea { min-height: 16rem; font-family: ui-monospace, monospace; font-size: 14px; }
+  button { margin: 1rem .5rem 0 0; padding: .6rem 1.2rem; font: inherit; border-radius: 6px; border: 1px solid #333; background: #1F7A3A; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .warn { background: #fff3cd; padding: .6rem .8rem; border-radius: 6px; }
+  .hint { color: #555; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: 14px; }
+  th, td { border: 1px solid #ccc; padding: .4rem .5rem; text-align: left; vertical-align: top; }
+  th { background: #f2f2f2; }
+  td.none { background: #fde2e1; }
+  .opt { display: block; margin: .15rem 0; }
+  .opt small { color: #666; }
+  #status { margin-top: .8rem; font-weight: 600; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #151515; color: #eee; } input, textarea { background: #222; color: #eee; }
+    th { background: #262626; } th, td { border-color: #444; } .warn { background: #4a3f12; } .hint, .opt small { color: #aaa; }
+    td.none { background: #5a2523; }
+  }
+</style>
+</head>
+<body>
+<h1>CallSliven · квартали и известни места</h1>
+<p class="warn">Само за разработка. Не се качва в Hosting и не пипа базата. Помага да се съберат точките на кварталите и
+известните места за търсенето по адрес (миграция 034).</p>
+<p>За всяко име страницата пита Geoapify (търсене в община Сливен, <code>lang=bg</code>) и показва до 3 резултата.
+Избери верния (или „нищо“), провери на картата с линка и накрая натисни „Копирай резултата“ и го постави в чата.</p>
+
+<h2>1. Ключ на Geoapify</h2>
+<label for="key">API ключ (myprojects.geoapify.com → твоя проект → API keys). Не се записва никъде.</label>
+<input id="key" type="password" autocomplete="off" spellcheck="false">
+
+<h2>2. Места</h2>
+<label for="names">По едно на ред: <code>вид; име</code>. Вид е <code>квартал</code> или <code>място</code>. Махни или добави, каквото трябва.</label>
+<textarea id="names">квартал; Клуцохор
+квартал; Ново село
+квартал; Даме Груев
+квартал; Сините камъни
+квартал; Българка
+квартал; Дружба
+квартал; Република
+квартал; Надежда
+квартал; Речица
+квартал; Комлука
+квартал; Изток
+квартал; Стоян Заимов
+квартал; Младост
+квартал; Хаджи Димитър
+квартал; Бяла глава
+квартал; Промишлена зона
+място; Природен парк Сините камъни
+място; Лифт Сините камъни
+място; Карандила
+място; Халите
+място; Жп гара Сливен
+място; Автогара Сливен
+място; МБАЛ Д-р Иван Селимински
+място; Площад Хаджи Димитър
+място; Градска градина Сливен
+място; Старият бряст
+място; Драматичен театър Стефан Киров
+място; Стадион Хаджи Димитър
+място; Аязмото
+място; Национален музей Хаджи Димитър</textarea>
+<p class="hint">Ако знаеш квартал или място, което липсва, добави го на нов ред.</p>
+
+<button id="run">Търси</button>
+<button id="copy" disabled>Копирай резултата</button>
+<div id="status"></div>
+
+<table id="tbl" hidden>
+  <thead><tr><th>#</th><th>Вид</th><th>Име</th><th>Резултати от Geoapify (избери един)</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // малко по-широко от общината (lon1,lat1,lon2,lat2), както в geocode-search
+  const RECT = '25.95,42.40,26.75,42.98', BIAS = '26.3229,42.6824';
+  let rows = [];
+
+  async function search(text, key) {
+    const u = 'https://api.geoapify.com/v1/geocode/search?text=' + encodeURIComponent(text) +
+      '&lang=bg&limit=3&format=json&filter=rect:' + RECT + '&bias=proximity:' + BIAS + '&apiKey=' + encodeURIComponent(key);
+    const res = await fetch(u);
+    if (res.status === 401 || res.status === 403) throw new Error('Geoapify отказва ключа');
+    if (!res.ok) throw new Error('Geoapify върна ' + res.status);
+    const d = await res.json();
+    return (d.results || []).map(r => ({
+      label: [r.address_line1, r.address_line2].filter(Boolean).join(', '),
+      type: r.result_type || '', lat: r.lat, lon: r.lon
+    }));
+  }
+
+  $('run').addEventListener('click', async () => {
+    const key = $('key').value.trim();
+    if (!key) { $('status').textContent = 'Въведи ключа на Geoapify.'; $('key').focus(); return; }
+    const lines = $('names').value.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 60);
+    $('run').disabled = true; $('copy').disabled = true;
+    const tbody = $('tbl').querySelector('tbody');
+    tbody.innerHTML = ''; $('tbl').hidden = false; rows = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const [k, ...rest] = lines[i].split(';');
+      const kind = /квартал/i.test(k) ? 'quarter' : 'landmark';
+      const name = (rest.length ? rest.join(';') : k).trim();
+      $('status').textContent = 'Търся ' + (i + 1) + ' от ' + lines.length + '…';
+      const row = { n: i + 1, kind, name, results: [], pick: null, error: null };
+      try {
+        row.results = await search((kind === 'quarter' ? 'кв. ' : '') + name + ', Сливен', key);
+        row.pick = row.results.length ? 0 : null;
+      } catch (e) {
+        row.error = e.message;
+      }
+      rows.push(row);
+
+      const tr = document.createElement('tr');
+      [String(row.n), kind === 'quarter' ? 'квартал' : 'място', name].forEach(t => { const td = document.createElement('td'); td.textContent = t; tr.appendChild(td); });
+      const td = document.createElement('td');
+      if (row.error) { td.className = 'none'; td.textContent = 'Грешка: ' + row.error; }
+      else {
+        if (!row.results.length) td.className = 'none';
+        row.results.forEach((r, j) => {
+          const l = document.createElement('label'); l.className = 'opt';
+          const rb = document.createElement('input'); rb.type = 'radio'; rb.name = 'p' + i; rb.checked = j === 0;
+          rb.addEventListener('change', () => { row.pick = j; });
+          const a = document.createElement('a');
+          a.href = 'https://www.openstreetmap.org/?mlat=' + r.lat + '&mlon=' + r.lon + '#map=16/' + r.lat + '/' + r.lon;
+          a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'карта';
+          const s = document.createElement('small'); s.textContent = ' (' + r.type + ', ' + r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + ') ';
+          l.append(rb, ' ' + r.label, s, a);
+          td.appendChild(l);
+        });
+        const l = document.createElement('label'); l.className = 'opt';
+        const rb = document.createElement('input'); rb.type = 'radio'; rb.name = 'p' + i; rb.checked = !row.results.length;
+        rb.addEventListener('change', () => { row.pick = null; });
+        l.append(rb, ' нищо от тези');
+        td.appendChild(l);
+      }
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      if (row.error && /отказва ключа/.test(row.error)) break;
+      await sleep(250);   // безплатният план на Geoapify позволява до 5 заявки в секунда
+    }
+    const found = rows.filter(r => r.pick !== null).length;
+    $('status').textContent = 'Готово: ' + rows.length + ' места, за ' + found + ' има резултат. Провери избора и натисни „Копирай резултата“.';
+    $('run').disabled = false; $('copy').disabled = !rows.length;
+  });
+
+  // ред на място: вид | име | избрано от Geoapify | тип | ширина | дължина
+  $('copy').addEventListener('click', async () => {
+    const text = rows.map(r => {
+      const p = r.pick !== null ? r.results[r.pick] : null;
+      return [r.kind, r.name, p ? p.label : 'НЯМА', p ? p.type : '', p ? p.lat.toFixed(6) : '', p ? p.lon.toFixed(6) : ''].join(' | ');
+    }).join('\n');
+    try { await navigator.clipboard.writeText(text); $('status').textContent = 'Копирано. Постави го в чата.'; }
+    catch { $('status').textContent = 'Не можах да копирам автоматично. Маркирай таблицата и натисни Ctrl+C.'; }
+  });
+</script>
+</body>
+</html>

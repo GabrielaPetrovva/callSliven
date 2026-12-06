@@ -1,4 +1,4 @@
-/* CallSliven — shared styles: tokens, type, buttons, navigation, footer, status pills, scroll reveal */
+/* CallSliven — shared styles: tokens, type, buttons, navigation, footer, status pills, scroll reveal, motion */
 
 /* ═════════════════════════ Tokens ═════════════════════════ */
 :root{
@@ -266,4 +266,90 @@ section.block{position:relative;padding:clamp(90px,11vw,140px) 0}
 @media (max-width:860px){
   .user-name,.user-chev{display:none}
   .user-btn{padding:0 4px;border-color:transparent}
+}
+
+/* ═════════════════════════ Motion system ═════════════════════════
+   One motion language for every page. Short, calm, no bounce.
+   Only transform and opacity move (filter only for the small blur reveal), so nothing shifts the layout.
+   Generic rules are wrapped in :where() (no weight): where a page already defines its own animation, the page wins.
+   JS side: CS.motion in common.js (enter / leave / stagger with the same timings). */
+:root{
+  --t-micro:150ms;      /* hover, tooltips, toggles */
+  --t-ctrl:200ms;       /* buttons, fields */
+  --t-menu:220ms;       /* dropdowns */
+  --t-panel:280ms;      /* floating panels, sheets */
+  --t-modal:300ms;      /* dialogs */
+  --t-page:380ms;       /* page transitions */
+  --ease-out:cubic-bezier(.22,.8,.24,1);     /* things that arrive: fast start, soft landing */
+  --ease-in:cubic-bezier(.4,0,1,1);          /* things that leave: quick and quiet */
+  --ease-move:cubic-bezier(.65,0,.35,1);     /* things that move from A to B */
+}
+
+/* reusable entrances (class or JS) */
+@keyframes csFadeIn{from{opacity:0}}
+@keyframes csFadeOut{to{opacity:0}}
+@keyframes csUp{from{opacity:0;transform:translateY(10px)}}
+@keyframes csDown{from{opacity:0;transform:translateY(-6px)}}
+@keyframes csFromLeft{from{opacity:0;transform:translateX(-14px)}}
+@keyframes csFromRight{from{opacity:0;transform:translateX(14px)}}
+@keyframes csScaleIn{from{opacity:0;transform:scale(.97)}}
+@keyframes csBlurIn{from{opacity:0;filter:blur(6px)}}
+.m-fade{animation:csFadeIn var(--t-panel) var(--ease-out) both}
+.m-up{animation:csUp var(--t-panel) var(--ease-out) both}
+.m-left{animation:csFromLeft var(--t-panel) var(--ease-out) both}
+.m-right{animation:csFromRight var(--t-panel) var(--ease-out) both}
+.m-scale{animation:csScaleIn var(--t-modal) var(--ease-out) both}
+.m-blur{animation:csBlurIn var(--t-panel) var(--ease-out) both}
+/* staggered reveal: children wait --i steps of 40 ms (CS.motion.stagger sets --i) */
+.m-stagger > *{animation:csUp var(--t-panel) var(--ease-out) both;animation-delay:calc(min(var(--i, 0), 10) * 40ms)}
+
+/* buttons and controls: colour and shadow ease; a light press */
+:where(button, .btn, .btn-112, .chip, .login, .user-btn, .arrow, [role="button"]){
+  transition:background-color var(--t-ctrl) var(--ease-out), color var(--t-ctrl) var(--ease-out), border-color var(--t-ctrl) var(--ease-out),
+    box-shadow var(--t-ctrl) var(--ease-out), opacity var(--t-ctrl) var(--ease-out), transform var(--t-ctrl) var(--ease-out)}
+.btn:active:not(:disabled),.btn-112:active,.chip:active,.login:active,.arrow:active,.user-btn:active{transform:scale(.97);transition-duration:var(--t-micro)}
+:where(button, .btn):disabled{opacity:.55;cursor:not-allowed}
+/* a button that waits: the label fades, a ring turns (pages add .loading) */
+:where(.btn).loading{pointer-events:none}
+
+/* fields: focus ring and border ease in; a wrong field gives a short, small nudge */
+:where(input, textarea, select){transition:border-color var(--t-ctrl) var(--ease-out), box-shadow var(--t-ctrl) var(--ease-out), background-color var(--t-ctrl) var(--ease-out)}
+:where(.err, .field-error, .consent-err.show, .alert.show){animation:csDown var(--t-menu) var(--ease-out) both}
+:where(.err):empty{animation:none}
+
+/* things that appear when they are shown (display:none → visible replays the animation) */
+:where(.step, #done, .detail-col){animation:csUp var(--t-panel) var(--ease-out) both}
+:where(.consent-back){animation:csFadeIn var(--t-modal) var(--ease-out) both}
+:where(.consent-box){animation:csScaleIn var(--t-modal) var(--ease-out) both}
+:where(.leaving){animation:csFadeOut var(--t-micro) var(--ease-in) both !important;pointer-events:none}
+
+/* dropdowns and the user menu: the same timing everywhere */
+.dd-menu,.user-pop{transition-duration:var(--t-menu)}
+
+/* links in lists: colour only */
+:where(.footer a, .nav-links a){transition:color var(--t-micro) var(--ease-out), opacity var(--t-micro) var(--ease-out)}
+
+/* ═════════ Page transitions (browsers with cross-document View Transitions: Chrome, Edge, Safari 18.2+) ═════════
+   The old page fades out quickly, the new one fades up; the top bar stays in place between pages.
+   Other browsers simply load the page as before. */
+@view-transition{navigation:auto}
+.navbar{view-transition-name:cs-nav}
+::view-transition-old(root){animation:csFadeOut 160ms var(--ease-in) both}
+::view-transition-new(root){animation:csUp var(--t-page) var(--ease-out) both}
+::view-transition-group(cs-nav){animation-duration:var(--t-page)}
+
+/* ═════════ Reduced motion ═════════
+   When the system asks for less motion (e.g. Windows "Animation effects" off), nothing slides, scales or flies,
+   but things still fade in and out, so the interface does not jump. The same keyframe names become fades only. */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  @keyframes csUp{from{opacity:0}}
+  @keyframes csDown{from{opacity:0}}
+  @keyframes csFromLeft{from{opacity:0}}
+  @keyframes csFromRight{from{opacity:0}}
+  @keyframes csScaleIn{from{opacity:0}}
+  @keyframes csBlurIn{from{opacity:0}}
+  .btn:active:not(:disabled),.btn-112:active,.chip:active,.login:active,.arrow:active,.user-btn:active{transform:none}
+  .reveal,.reveal-left,.reveal-right,.stagger > *{transform:none}
+  .btn-glow,.btn-glow::after{animation:none}
 }
