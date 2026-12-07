@@ -8,36 +8,22 @@
 <!--
   CallSliven — log in, sign up with an email code, password reset with a code, administrator second factor.
   Works through Supabase Auth (js/sb.js). Open a tab directly with auth.html#login, #register or #forgot.
-  Optional photo for the left panel: assets/auth.jpg
+  Glass style: a blurred map behind (js/auth-bg.js), a glass panel on the left on computers, the form card on the right.
+  The ids and classes are the ones auth.js uses; auth.js itself is unchanged.
 -->
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
 <link rel="stylesheet" href="css/auth.css">
 </head>
 <body>
 
-<div class="auth">
-  <!-- ═════════ Left: photo panel ═════════ -->
-  <aside class="side" aria-hidden="true">
-    <div class="side-bg">
-      <svg class="scene" viewBox="0 0 900 1100" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          <linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9A74"/><stop offset=".55" stop-color="#9CC9A6"/><stop offset="1" stop-color="#2E5E3D"/></linearGradient>
-          <radialGradient id="a2" cx=".7" cy=".3" r=".45"><stop offset="0" stop-color="#F1F8DC" stop-opacity=".6"/><stop offset="1" stop-color="#F1F8DC" stop-opacity="0"/></radialGradient>
-        </defs>
-        <rect width="900" height="1100" fill="url(#a1)"/><rect width="900" height="1100" fill="url(#a2)"/>
-        <path d="M0 620 L120 570 L230 600 L340 520 L450 570 L560 500 L680 560 L790 520 L900 560 V1100 H0Z" fill="#6E9F80"/>
-        <path d="M430 1100 L460 700 L495 740 L530 560 L570 670 L605 520 L650 640 L690 560 L730 720 L760 640 L800 1100Z" fill="#4C7A68"/>
-        <path d="M0 790 L160 750 L320 780 L480 740 L640 780 L800 750 L900 770 V1100 H0Z" fill="#3F7353"/>
-        <g fill="#2C5238"><rect x="40" y="840" width="70" height="260"/><rect x="120" y="880" width="56" height="220"/><rect x="186" y="820" width="90" height="280"/><rect x="620" y="850" width="80" height="250"/><rect x="710" y="810" width="100" height="290"/><rect x="820" y="870" width="70" height="230"/></g>
-        <g fill="#F1F8DC" opacity=".7"><rect x="60" y="870" width="8" height="10"/><rect x="210" y="850" width="8" height="10"/><rect x="240" y="900" width="8" height="10"/><rect x="640" y="880" width="8" height="10"/><rect x="740" y="840" width="8" height="10"/><rect x="770" y="890" width="8" height="10"/></g>
-      </svg>
-      <img src="assets/auth.jpg" alt="">
-    </div>
+<!-- the blurred map behind everything (not interactive) -->
+<div class="bgmap" id="bgmap" aria-hidden="true"></div>
 
+<div class="auth">
+  <!-- ═════════ Left: brand, what you get, the latest real report ═════════ -->
+  <aside class="side glass" aria-hidden="true">
     <a class="brand" href="index.html" tabindex="-1">
-      <span class="crest">
-        <svg viewBox="0 0 36 44" fill="none"><path d="M3 4h30v17c0 10.5-6.6 17.2-15 20C9.6 38.2 3 31.5 3 21V4z" fill="#1F7A3A" stroke="#fff" stroke-width="1.6"/><path d="M9 25l5-7 4 4 3-5 6 8" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg>
-        <img src="assets/gerb.png" alt="">
-      </span>
+      <span class="crest"><img src="assets/gerb.png" alt=""></span>
       <span><span class="brand-name">Call<em>Sliven</em></span><span class="brand-sub" data-i18n="brandSub">Reports for Sliven Municipality</span></span>
     </a>
 
@@ -67,7 +53,7 @@
         <span data-i18n="back">Back to home</span>
       </a>
       <a class="brand mobile-brand" href="index.html">
-        <span class="crest"><svg viewBox="0 0 36 44" fill="none"><path d="M3 4h30v17c0 10.5-6.6 17.2-15 20C9.6 38.2 3 31.5 3 21V4z" fill="#1F7A3A" stroke="#CDE9D2" stroke-width="1.6"/><path d="M9 25l5-7 4 4 3-5 6 8" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg><img src="assets/gerb.png" alt=""></span>
+        <span class="crest"><img src="assets/gerb.png" alt=""></span>
         <span class="brand-name">Call<em>Sliven</em></span>
       </a>
       <div class="lang" role="group" aria-label="Language">
@@ -324,6 +310,8 @@
 
 <script src="vendor/supabase-js-2.118.0/supabase.js"></script>
 <script src="js/config.js"></script>
+<script src="vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="js/auth-bg.js"></script>
 <script src="js/sb.js"></script>
 <script src="js/otp.js"></script>
 <script src="js/auth.js"></script>

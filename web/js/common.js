@@ -8,7 +8,7 @@
     en: {
       skip:'Skip to content', brandSub:'Reports for Sliven Municipality',
       navReports:'Reports', navLetters:'Letters, complaints, FOI', navHelp:'Help', login:'Log in', menu:'Menu',
-      ctaSubmit:'Submit a report',
+      ctaSubmit:'Submit a report', navMap:'Map of reports', mainNav:'Main menu', navHead:'Navigation', personal:'Personal', close:'Close',
       stNew:'New', stSent:'Sent', stProgress:'In progress', stResolved:'Resolved',
       cRoads:'Roads', cUtil:'Utilities', cEnv:'Environment', cAnimals:'Animals', cBuild:'Construction',
       cTransport:'Transport and order', cSafety:'Safety', cHealth:'Health and hygiene', cOther:'Other',
@@ -26,7 +26,7 @@
     bg: {
       skip:'Към съдържанието', brandSub:'Сигнали за община Сливен',
       navReports:'Сигнали', navLetters:'Писма, жалби, ЗДОИ', navHelp:'Помощ', login:'Вход', menu:'Меню',
-      ctaSubmit:'Подай сигнал',
+      ctaSubmit:'Подай сигнал', navMap:'Карта на сигналите', mainNav:'Основно меню', navHead:'Навигация', personal:'Лично', close:'Затвори',
       stNew:'Нов', stSent:'Изпратен', stProgress:'В обработка', stResolved:'Решен',
       cRoads:'Пътища', cUtil:'Комунални услуги', cEnv:'Околна среда', cAnimals:'Животни', cBuild:'Строителство',
       cTransport:'Транспорт и ред', cSafety:'Безопасност', cHealth:'Здраве и хигиена', cOther:'Друго',
@@ -395,6 +395,7 @@
        This only hides links: the database still checks the role and MFA on every request. */
     renderUser(u) {
       CS.user = u;
+      CS.renderRailUser(u);
       $$('.super-only').forEach(x => { x.hidden = !u || u.role !== 'super_admin'; });
       const right = $('.nav-right');
       if (!right) return;
@@ -529,11 +530,126 @@
       });
     },
 
+    /* ═════════ Left glass rail (desktop) + floating glass menu (phones), on every page ═════════
+       The home page has its own copy in index.html (with the map panel); everywhere else it is built here,
+       so the pages keep their HTML. The old top bar stays in the HTML (for the user menu code) but is hidden.
+       Staff panels (page-admin) keep their own layout. */
+    initRail() {
+      if (bgOnly || $('#rail')) return;
+      const sv = (d, w = '1.8') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+      const I = {
+        map:'<path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
+        list:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+        mail:'<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
+        help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
+        mine:'<path d="M9 4h6M8 2h8v4H8z"/><rect x="4" y="4" width="16" height="18" rx="2.5"/><path d="M8 11h8M8 15h5"/>',
+        shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3z"/>',
+        user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+        plus:'<path d="M12 5v14M5 12h14"/>', menu:'<path d="M4 7h16M4 12h16M4 17h10"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>'
+      };
+      const here = (location.pathname.split('/').pop() || 'index.html').replace(/(\.html)?$/, '.html');
+      const items = [
+        ['index.html', 'navMap', 'map'], ['reports.html', 'navReports', 'list', ['report.html']], ['letters.html', 'navLetters', 'mail'],
+        ['help.html', 'navHelp', 'help'], ['my-reports.html', 'myReports', 'mine', [], 'u-only'], ['admin.html', 'adminPanel', 'shield', ['super-admin.html'], 'staff-only']
+      ];
+      const on = (href, also = []) => href === here || also.includes(here);
+      const li = (sheet) => ([href, key, ic, also, cls]) =>
+        `<li${cls ? ` class="${cls}" hidden` : ''}><a href="${href}"${on(href, also) ? ' class="on" aria-current="page"' : ''}>${sv(I[ic])}<span${sheet ? '' : ' class="tip"'} data-i18n="${key}">${CS.t(key)}</span></a></li>`;
+      const lang = cls => `<div class="lang ${cls}" role="group" aria-label="Language"><button data-lang="bg" aria-pressed="true">BG</button><button data-lang="en" aria-pressed="false">EN</button></div>`;
+      const rail = document.createElement('nav');
+      rail.className = 'rail'; rail.id = 'rail'; rail.setAttribute('aria-label', CS.t('mainNav')); rail.dataset.i18nAria = 'mainNav';
+      rail.innerHTML = `<a class="rail-logo" href="index.html"><img src="assets/gerb.png" alt=""><span class="tip">CallSliven</span></a>
+        <ul class="rail-nav">${items.map(li(false)).join('')}</ul>
+        <div class="rail-foot">${lang('rail-lang')}
+          <a class="rail-add" href="submit.html">${sv(I.plus, '2.2')}<span class="tip" data-i18n="ctaSubmit">${CS.t('ctaSubmit')}</span></a>
+          <a class="rail-user${here === 'profile.html' ? ' on' : ''}" id="rail-user" href="auth.html#login"><span class="rail-av" id="rail-av">${sv(I.user)}</span><span class="tip" id="rail-user-tip" data-i18n="login">${CS.t('login')}</span></a>
+        </div>`;
+      const fab = document.createElement('button');
+      fab.type = 'button'; fab.className = 'm-fab'; fab.id = 'm-fab'; fab.setAttribute('aria-haspopup', 'dialog'); fab.setAttribute('aria-controls', 'msheet');
+      fab.setAttribute('aria-label', CS.t('menu')); fab.dataset.i18nAria = 'menu';
+      fab.innerHTML = `<img src="assets/gerb.png" alt="">${sv(I.menu, '2')}`;
+      const sheet = document.createElement('div');
+      sheet.className = 'msheet'; sheet.id = 'msheet'; sheet.hidden = true;
+      sheet.innerHTML = `<div class="ms-veil" data-ms-close></div>
+        <div class="ms-panel" role="dialog" aria-modal="true" aria-labelledby="ms-title">
+          <div class="ms-head"><a class="ms-brand" href="index.html"><img src="assets/gerb.png" alt=""><b id="ms-title">Call<em>Sliven</em></b></a>
+            <button type="button" class="ms-x" data-ms-close aria-label="${CS.t('close')}" data-i18n-aria="close">${sv(I.close, '2')}</button></div>
+          <p class="ms-h" data-i18n="navHead">${CS.t('navHead')}</p>
+          <ul class="ms-nav">${items.slice(0, 4).map(li(true)).join('')}</ul>
+          <p class="ms-h" data-i18n="personal">${CS.t('personal')}</p>
+          <ul class="ms-nav">${items.slice(4).map(li(true)).join('')}
+            <li><a href="auth.html#login" id="ms-user">${sv(I.user)}<span data-i18n="login">${CS.t('login')}</span></a></li></ul>
+          ${lang('ms-lang')}
+          <a class="ms-cta" href="submit.html">${sv(I.plus, '2.2')}<span data-i18n="ctaSubmit">${CS.t('ctaSubmit')}</span></a>
+        </div>`;
+      const skip = $('.skip');
+      document.body.insertBefore(rail, skip ? skip.nextSibling : document.body.firstChild);
+      rail.after(fab, sheet);
+      document.body.classList.add('has-rail');
+
+      // phone menu: open, close (Esc, ✕, the veil), keep Tab inside
+      let from = null, tok = 0;
+      const open = () => { tok++; sheet.classList.remove('closing'); from = document.activeElement; sheet.hidden = false; document.body.classList.add('ms-open'); requestAnimationFrame(() => $('.ms-x', sheet).focus()); };
+      const close = () => {
+        if (sheet.hidden || sheet.classList.contains('closing')) return;
+        document.body.classList.remove('ms-open'); if (from) from.focus();
+        const t = ++tok; sheet.classList.add('closing');
+        setTimeout(() => { if (t !== tok) return; sheet.classList.remove('closing'); sheet.hidden = true; }, 200);
+      };
+      fab.addEventListener('click', open);
+      $$('[data-ms-close]', sheet).forEach(b => b.addEventListener('click', close));
+      sheet.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+        if (e.key !== 'Tab') return;
+        const f = $$('a[href], button', $('.ms-panel', sheet)).filter(x => x.offsetParent !== null);
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      });
+      addEventListener('resize', () => { if (innerWidth > 860) close(); });
+
+      // the rail stays put and slides up just enough to stop above the footer
+      const foot = $('.footer');
+      let tick = false;
+      const fit = () => { tick = false; if (!foot) return; const lift = Math.max(0, innerHeight - foot.getBoundingClientRect().top); rail.style.transform = lift ? `translateY(${-lift}px)` : ''; };
+      const onScroll = () => { if (!tick) { tick = true; requestAnimationFrame(fit); } };
+      addEventListener('scroll', onScroll, { passive:true }); addEventListener('resize', onScroll); fit();
+    },
+    /* the person in the rail and the phone menu (initials, own links). Only shows links: the database checks every right. */
+    renderRailUser(u) {
+      const ru = $('#rail-user'), av = $('#rail-av'), tip = $('#rail-user-tip'), mu = $('#ms-user');
+      if (!ru || !av || !tip || !mu || !document.body.classList.contains('has-rail')) return;
+      const staff = !!u && (u.role === 'admin' || u.role === 'super_admin');
+      $$('.rail .u-only, .msheet .u-only').forEach(x => { x.hidden = !u; });
+      $$('.rail .staff-only, .msheet .staff-only').forEach(x => { x.hidden = !staff; });
+      const ms = $('span', mu);
+      if (!u) {
+        ru.href = 'auth.html#login'; ru.classList.remove('in'); av.innerHTML = CS._userIco || av.innerHTML;
+        tip.setAttribute('data-i18n', 'login'); tip.textContent = CS.t('login');
+        mu.href = 'auth.html#login'; ms.setAttribute('data-i18n', 'login'); ms.textContent = CS.t('login');
+        return;
+      }
+      if (!CS._userIco) CS._userIco = av.innerHTML;
+      const initials = ((u.firstName || '').trim()[0] || '') + ((u.lastName || '').trim()[0] || '');
+      ru.href = 'profile.html'; ru.classList.add('in');
+      av.textContent = (initials || (u.email || '?')[0]).toUpperCase();          // text only (SEC-5)
+      tip.removeAttribute('data-i18n'); tip.textContent = [u.firstName, u.lastName].filter(Boolean).join(' ') || CS.t('profile');
+      mu.href = 'profile.html'; ms.setAttribute('data-i18n', 'profile'); ms.textContent = CS.t('profile');
+    },
+
     start() {
       bgOnly = isBgOnly();
       if (bgOnly) { lang = 'bg'; $$('.lang').forEach(x => x.remove()); }
       CS.dropMissingImages();
-      $$('.lang button').forEach(b => b.addEventListener('click', () => CS.setLang(b.dataset.lang)));
+      // one listener for every language button, including the ones initRail() builds just below
+      // (binding each button here missed the rail and the phone menu on every page except the home page)
+      if (!CS._langBound) {
+        CS._langBound = true;
+        document.addEventListener('click', e => {
+          const b = e.target.closest && e.target.closest('.lang button[data-lang]');
+          if (b) CS.setLang(b.dataset.lang);
+        });
+      }
+      CS.initRail();
       CS.initNav();
       CS.setLang(lang);
       CS.initReveal();

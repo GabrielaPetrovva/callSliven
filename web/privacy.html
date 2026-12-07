@@ -3,137 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- CallSliven — privacy policy (version v3, in force from 24.11.2026).
+     Glass style like the Help page: section cards over the blurred map, a section bar that follows the reader
+     (css/info.css, js/info.js) plus css/legal.css and js/legal.js. The document text is only in Bulgarian. -->
 <title>Политика за поверителност · CallSliven</title>
 <link rel="stylesheet" href="css/fonts.css">
-<link rel="stylesheet" href="css/auth.css">
-<link rel="stylesheet" href="css/pages.css">
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/info.css">
 <link rel="stylesheet" href="css/legal.css">
+<!-- page transitions without console errors (must be in <head>) -->
+<script src="js/vt.js"></script>
 </head>
-<body class="sec-page legal-page">
+<body class="page-info legal-page">
 
-<header class="sec-top">
-  <a class="brand" href="index.html">
-    <span class="crest"><svg viewBox="0 0 36 44" fill="none"><path d="M3 4h30v17c0 10.5-6.6 17.2-15 20C9.6 38.2 3 31.5 3 21V4z" fill="#1F7A3A" stroke="#CDE9D2" stroke-width="1.6"/><path d="M9 25l5-7 4 4 3-5 6 8" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg><img src="assets/gerb.png" alt=""></span>
-    <span class="brand-name">Call<em>Sliven</em></span>
-  </a>
-  <div class="sec-top-r">
-    <a class="back" href="index.html">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-      <span>Към началото</span>
+<a class="skip" href="#main" data-i18n="skip">Към съдържанието</a>
+
+<!-- the old top bar: hidden by the glass rail (common.js), kept for the shared user-menu code -->
+<header class="navbar solid" id="navbar">
+  <nav class="nav-inner" aria-label="Main">
+    <a class="brand" href="index.html" aria-label="CallSliven – home">
+      <span class="crest" aria-hidden="true"><img src="assets/gerb.png" alt=""></span>
+      <span class="brand-text"><span class="brand-name">Call<em>Sliven</em></span></span>
     </a>
-  </div>
+    <ul class="nav-links" id="nav-links">
+      <li><a href="reports.html" data-i18n="navReports">Reports</a></li>
+      <li><a href="letters.html" data-i18n="navLetters">Letters, complaints, FOI</a></li>
+      <li><a href="help.html" data-i18n="navHelp">Help</a></li>
+    </ul>
+    <div class="nav-right">
+      <div class="lang" role="group" aria-label="Language">
+        <button id="lang-en" class="active" data-lang="en" aria-pressed="true">EN</button>
+        <button id="lang-bg" data-lang="bg" aria-pressed="false">BG</button>
+      </div>
+      <a class="login" href="auth.html#login"><span data-i18n="login">Log in</span></a>
+      <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><span></span><span></span><span></span></button>
+    </div>
+  </nav>
 </header>
 
-<main class="sec">
-  <h1>Политика за <em>поверителност</em></h1>
-  <div class="doc-meta"><span>Версия v3</span><span>В сила от 24.11.2026 г.</span></div>
-  <div class="doc-box"><p><strong>CallSliven е дипломен проект.</strong> Сайтът не е официален сайт на Община Сливен и не е свързан с нея. Сигнал, подаден тук, не е официално искане, жалба или заявление до общината. Как се подават официални искания, виж на страницата <a href="letters.html">„Писма, жалби, ЗДОИ“</a>.</p></div>
-  <nav class="toc" aria-label="Съдържание"><b>Съдържание</b><ol><li><a href="#admin">Кой обработва данните ти</a></li><li><a href="#data">Какви данни събираме</a></li><li><a href="#why">За какво и на какво основание</a></li><li><a href="#who">Кой вижда данните ти</a></li><li><a href="#public">Какво е публично</a></li><li><a href="#keep">Колко време пазим данните</a></li><li><a href="#rights">Твоите права</a></li><li><a href="#security">Как пазим данните</a></li><li><a href="#storage">Бисквитки и хранилище в браузъра</a></li><li><a href="#changes">Промени в политиката</a></li></ol></nav>
+<!-- the blurred map behind the cards (before <main>, so the footer stays above it) -->
+<div class="bgmap" id="bgmap" aria-hidden="true"></div>
 
-  <article class="doc">
-    <h2 id="admin"><span class="n">1</span>Кой обработва данните ти</h2>
-    <p>Администратор на личните данни, събирани чрез CallSliven, е <strong>Габриела Стефанова</strong>, автор на дипломния проект CallSliven.</p>
-    <div class="doc-box"><p>За всички въпроси за личните ти данни пиши на <a href="mailto:privacy@callsliven.app">privacy@callsliven.app</a>.</p></div>
-    <p>Платформата няма длъжностно лице по защита на данните, защото не е задължено да има такова.</p>
+<main id="main" class="ix" lang="bg">
+  <div class="ix-col">
+    <nav class="ix-tabs glass" aria-label="Съдържание">
+      <div class="ix-tabs-in">
+        <a href="#admin">Администратор</a>
+        <a href="#data">Данни</a>
+        <a href="#why">Цели</a>
+        <a href="#who">Кой вижда</a>
+        <a href="#public">Публично</a>
+        <a href="#keep">Срокове</a>
+        <a href="#rights">Права</a>
+        <a href="#security">Сигурност</a>
+        <a href="#storage">Бисквитки</a>
+        <a href="#changes">Промени</a>
+      </div>
+    </nav>
 
-    <h2 id="data"><span class="n">2</span>Какви данни събираме</h2>
-    <table>
-      <thead><tr><th>Данни</th><th>Кога</th><th>Задължително?</th></tr></thead>
-      <tbody>
-        <tr><td>Имейл, име и фамилия</td><td>При регистрация</td><td>Да</td></tr>
-        <tr><td>Телефон</td><td>При регистрация или в профила</td><td>Не</td></tr>
-        <tr><td>Парола</td><td>При регистрация. Пази се само като хеш и никой не може да я види.</td><td>Да</td></tr>
-        <tr><td>Версия на тази политика и час на съгласието</td><td>При регистрация и при всяко ново приемане</td><td>Да</td></tr>
-        <tr><td>Сигнал: категория, заглавие, описание, местоположение, адрес, снимки</td><td>При подаване</td><td>Снимка се изисква само при някои подкатегории</td></tr>
-        <tr><td>Технически данни: хеш на IP адреса, час на вход и на действията, събития по сигурността</td><td>Автоматично</td><td>Да, за защита от злоупотреби</td></tr>
-      </tbody>
-    </table>
-    <p>Не събираме ЕГН. От снимките премахваме скритите данни (EXIF, включително GPS координатите) на сървъра. IP адресът ти не се пази. Пазим само хеш от него, от който адресът не може да се възстанови.</p>
+    <header class="ix-card glass ix-hero">
+      <span class="ix-eb">Правна информация</span>
+      <h1>Политика за поверителност</h1>
+      <div class="lg-ver"><span>Версия v3</span><span>В сила от 24.11.2026 г.</span></div>
+      <p class="lg-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span><strong>CallSliven е дипломен проект.</strong> Сайтът не е официален сайт на Община Сливен и не е свързан с нея. Сигнал, подаден тук, не е официално искане, жалба или заявление до общината. Как се подават официални искания, виж на страницата <a href="letters.html">„Писма, жалби, ЗДОИ“</a>.</span></p>
+    </header>
 
-    <h2 id="why"><span class="n">3</span>За какво и на какво основание</h2>
-    <table>
-      <thead><tr><th>Цел</th><th>Основание (Регламент (ЕС) 2016/679, GDPR)</th></tr></thead>
-      <tbody>
-        <tr><td>Профил и вход, приемане и показване на сигнали, известия до теб, изпращане на сигнала до отговорната институция</td><td>Изпълнение на договор: <a href="terms.html">Условията за ползване</a>, които приемаш при регистрация (чл. 6, ал. 1, б. „б“)</td></tr>
-        <tr><td>Телефон</td><td>Съгласие (чл. 6, ал. 1, б. „а“). Можеш да го изтриеш от профила си по всяко време.</td></tr>
-        <tr><td>Защита от ботове, лимити, журнали за сигурност</td><td>Законен интерес да пазим платформата и потребителите от злоупотреби (чл. 6, ал. 1, б. „е“) и задължението за сигурност (чл. 32)</td></tr>
-        <tr><td>Показване на работата на платформата при защитата на дипломния проект</td><td>Законен интерес (чл. 6, ал. 1, б. „е“). Показват се само публичните данни от точка 5.</td></tr>
-      </tbody>
-    </table>
-    <p>Не използваме данните за реклама и не ги продаваме.</p>
+    <section class="ix-card glass" id="admin" aria-labelledby="admin-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">1</span><h2 id="admin-h">Кой обработва данните ти</h2></div>
+      <div class="lg-doc">
+<p>Администратор на личните данни, събирани чрез CallSliven, е <strong>Габриела Стефанова</strong>, автор на дипломния проект CallSliven.</p>
+<p class="lg-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>За всички въпроси за личните ти данни пиши на <a href="mailto:privacy@callsliven.app">privacy@callsliven.app</a>.</span></p>
+<p>Платформата няма длъжностно лице по защита на данните, защото не е задължено да има такова.</p>
+      </div>
+    </section>
 
-    <h2 id="who"><span class="n">4</span>Кой вижда данните ти</h2>
+    <section class="ix-card glass" id="data" aria-labelledby="data-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">2</span><h2 id="data-h">Какви данни събираме</h2></div>
+      <div class="lg-doc">
+<table><thead><tr><th>Данни</th><th>Кога</th><th>Задължително?</th></tr></thead><tbody><tr><td>Имейл, име и фамилия</td><td data-label="Кога">При регистрация</td><td data-label="Задължително">Да</td></tr><tr><td>Телефон</td><td data-label="Кога">При регистрация или в профила</td><td data-label="Задължително">Не</td></tr><tr><td>Парола</td><td data-label="Кога">При регистрация. Пази се само като хеш и никой не може да я види.</td><td data-label="Задължително">Да</td></tr><tr><td>Версия на тази политика и час на съгласието</td><td data-label="Кога">При регистрация и при всяко ново приемане</td><td data-label="Задължително">Да</td></tr><tr><td>Сигнал: категория, заглавие, описание, местоположение, адрес, снимки</td><td data-label="Кога">При подаване</td><td data-label="Задължително">Снимка се изисква само при някои подкатегории</td></tr><tr><td>Технически данни: хеш на IP адреса, час на вход и на действията, събития по сигурността</td><td data-label="Кога">Автоматично</td><td data-label="Задължително">Да, за защита от злоупотреби</td></tr></tbody></table>
+<p>Не събираме ЕГН. От снимките премахваме скритите данни (EXIF, включително GPS координатите) на сървъра. IP адресът ти не се пази. Пазим само хеш от него, от който адресът не може да се възстанови.</p>
+      </div>
+    </section>
+
+    <section class="ix-card glass" id="why" aria-labelledby="why-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">3</span><h2 id="why-h">За какво и на какво основание</h2></div>
+      <div class="lg-doc">
+<table><thead><tr><th>Цел</th><th>Основание (Регламент (ЕС) 2016/679, GDPR)</th></tr></thead><tbody><tr><td>Профил и вход, приемане и показване на сигнали, известия до теб, изпращане на сигнала до отговорната институция</td><td data-label="Основание (Регламент (ЕС) 2016/679, GDPR)">Изпълнение на договор: <a href="terms.html">Условията за ползване</a>, които приемаш при регистрация (чл. 6, ал. 1, б. „б“)</td></tr><tr><td>Телефон</td><td data-label="Основание (Регламент (ЕС) 2016/679, GDPR)">Съгласие (чл. 6, ал. 1, б. „а“). Можеш да го изтриеш от профила си по всяко време.</td></tr><tr><td>Защита от ботове, лимити, журнали за сигурност</td><td data-label="Основание (Регламент (ЕС) 2016/679, GDPR)">Законен интерес да пазим платформата и потребителите от злоупотреби (чл. 6, ал. 1, б. „е“) и задължението за сигурност (чл. 32)</td></tr><tr><td>Показване на работата на платформата при защитата на дипломния проект</td><td data-label="Основание (Регламент (ЕС) 2016/679, GDPR)">Законен интерес (чл. 6, ал. 1, б. „е“). Показват се само публичните данни от точка 5.</td></tr></tbody></table>
+<p>Не използваме данните за реклама и не ги продаваме.</p>
+      </div>
+    </section>
+
+    <section class="ix-card glass" id="who" aria-labelledby="who-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">4</span><h2 id="who-h">Кой вижда данните ти</h2></div>
+      <div class="lg-doc">
+<ul>
+  <li><strong>Администраторите</strong> на платформата виждат сигнала (с оригиналния текст и точното място), снимките, името и фамилията ти. Не виждат имейла и телефона ти.</li>
+  <li><strong>Super Admin</strong> може да види имейла и телефона ти само ако се наложи да се свърже с теб. Всяко такова отваряне се записва заедно с причината.</li>
+  <li><strong>Институцията</strong>, отговорна за проблема, получава по имейл номера, категорията, заглавието, описанието без лични данни, точното място и временни линкове към снимките (важат 7 дни). Не получава името и контактите ти. Докато изпращането до дадена институция не е включено, писмото отива само на тестов адрес на администратора.</li>
+  <li><strong>Доставчици на услуги</strong>, които обработват данни от наше име:
     <ul>
-      <li><strong>Администраторите</strong> на платформата виждат сигнала (с оригиналния текст и точното място), снимките, името и фамилията ти. Не виждат имейла и телефона ти.</li>
-      <li><strong>Super Admin</strong> може да види имейла и телефона ти само ако се наложи да се свърже с теб. Всяко такова отваряне се записва заедно с причината.</li>
-      <li><strong>Институцията</strong>, отговорна за проблема, получава по имейл номера, категорията, заглавието, описанието без лични данни, точното място и временни линкове към снимките (важат 7 дни). Не получава името и контактите ти. Докато изпращането до дадена институция не е включено, писмото отива само на тестов адрес на администратора.</li>
-      <li><strong>Доставчици на услуги</strong>, които обработват данни от наше име:
-        <ul>
-          <li>Supabase: база данни, вход и съхранение на файлове. Данните са в ЕС (регион West EU, Париж).</li>
-          <li>Resend: изпращане на имейли, от регион в ЕС (Ирландия).</li>
-          <li>Cloudflare: проверка, че не си бот (Turnstile).</li>
-          <li>Google Firebase: хостинг на сайта.</li>
-          <li>Geoapify: намира адреса по координатите на сигнала. Получава само координатите.</li>
-          <li>MapTiler, CARTO и OpenStreetMap: изображенията на картата. Като всеки сайт, от който браузърът ти зарежда файлове, те получават IP адреса ти.</li>
-        </ul>
-        Някои от тези доставчици са компании от САЩ и данните може да бъдат достъпни оттам. В тези случаи предаването става при защитите, които доставчикът предвижда в условията си: Рамката за защита на данните между ЕС и САЩ или стандартни договорни клаузи, одобрени от Европейската комисия.
-      </li>
+      <li>Supabase: база данни, вход и съхранение на файлове. Данните са в ЕС (регион West EU, Париж).</li>
+      <li>Resend: изпращане на имейли, от регион в ЕС (Ирландия).</li>
+      <li>Cloudflare: проверка, че не си бот (Turnstile).</li>
+      <li>Google Firebase: хостинг на сайта.</li>
+      <li>Geoapify: намира адреса по координатите на сигнала. Получава само координатите.</li>
+      <li>MapTiler, CARTO и OpenStreetMap: изображенията на картата. Като всеки сайт, от който браузърът ти зарежда файлове, те получават IP адреса ти.</li>
     </ul>
+    Някои от тези доставчици са компании от САЩ и данните може да бъдат достъпни оттам. В тези случаи предаването става при защитите, които доставчикът предвижда в условията си: Рамката за защита на данните между ЕС и САЩ или стандартни договорни клаузи, одобрени от Европейската комисия.
+  </li>
+</ul>
+      </div>
+    </section>
 
-    <h2 id="public"><span class="n">5</span>Какво е публично</h2>
-    <p>На картата и в списъка със сигнали всеки вижда <strong>номер, дата, статус, заглавие, описание, категория, приблизително място и хронологията</strong>.</p>
-    <ul>
-      <li>Описанието е пречистено: телефони, имейли, ЕГН, регистрационни номера и линкове се махат автоматично.</li>
-      <li>Мястото е закръглено до около 15 м, а адресът е без номер. При някои категории се показва само улицата или населеното място.</li>
-      <li><strong>Никога не са публични:</strong> името, имейлът и телефонът ти, снимките, приоритетът и вътрешните бележки.</li>
-      <li>Отхвърлени и оттеглени сигнали не се показват.</li>
-    </ul>
+    <section class="ix-card glass" id="public" aria-labelledby="public-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">5</span><h2 id="public-h">Какво е публично</h2></div>
+      <div class="lg-doc">
+<p>На картата и в списъка със сигнали всеки вижда <strong>номер, дата, статус, заглавие, описание, категория, приблизително място и хронологията</strong>.</p>
+<ul>
+  <li>Описанието е пречистено: телефони, имейли, ЕГН, регистрационни номера и линкове се махат автоматично.</li>
+  <li>Мястото е закръглено до около 15 м, а адресът е без номер. При някои категории се показва само улицата или населеното място.</li>
+  <li><strong>Никога не са публични:</strong> името, имейлът и телефонът ти, снимките, приоритетът и вътрешните бележки.</li>
+  <li>Отхвърлени и оттеглени сигнали не се показват.</li>
+</ul>
+      </div>
+    </section>
 
-    <h2 id="keep"><span class="n">6</span>Колко време пазим данните</h2>
-    <ul>
-      <li>Непотвърдена регистрация се изтрива автоматично след 24 часа.</li>
-      <li>Профилът се пази, докато не го изтриеш.</li>
-      <li>Хешът на IP адреса се пази 30 дни.</li>
-      <li>Журналите за сигурност и системните събития се пазят 30 дни.</li>
-      <li>Журналът на действията на администраторите се пази 12 месеца.</li>
-      <li>Сигналите и снимките се пазят, докато платформата работи. Ако изтриеш профила си, връзката между теб и сигналите ти изчезва веднага. Една година след приключването на такъв сигнал той се анонимизира напълно.</li>
-    </ul>
+    <section class="ix-card glass" id="keep" aria-labelledby="keep-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">6</span><h2 id="keep-h">Колко време пазим данните</h2></div>
+      <div class="lg-doc">
+<ul>
+  <li>Непотвърдена регистрация се изтрива автоматично след 24 часа.</li>
+  <li>Профилът се пази, докато не го изтриеш.</li>
+  <li>Хешът на IP адреса се пази 30 дни.</li>
+  <li>Журналите за сигурност и системните събития се пазят 30 дни.</li>
+  <li>Журналът на действията на администраторите се пази 12 месеца.</li>
+  <li>Сигналите и снимките се пазят, докато платформата работи. Ако изтриеш профила си, връзката между теб и сигналите ти изчезва веднага. Една година след приключването на такъв сигнал той се анонимизира напълно.</li>
+</ul>
+      </div>
+    </section>
 
-    <h2 id="rights"><span class="n">7</span>Твоите права</h2>
-    <p>Имаш право на достъп до данните си, поправка, изтриване, ограничаване на обработването, преносимост и възражение (чл. 15–21 от GDPR), както и да оттеглиш съгласието си за телефона.</p>
-    <p>Сам в профила си можеш да промениш име, фамилия, телефон и имейл и да изтриеш профила си. За всичко останало пиши на <a href="mailto:privacy@callsliven.app">privacy@callsliven.app</a>. Отговаряме до 1 месец.</p>
-    <div class="doc-box"><p>Можеш да подадеш жалба до <strong>Комисията за защита на личните данни</strong>: <a href="https://www.cpdp.bg" target="_blank" rel="noopener">www.cpdp.bg</a>.</p></div>
+    <section class="ix-card glass" id="rights" aria-labelledby="rights-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">7</span><h2 id="rights-h">Твоите права</h2></div>
+      <div class="lg-doc">
+<p>Имаш право на достъп до данните си, поправка, изтриване, ограничаване на обработването, преносимост и възражение (чл. 15–21 от GDPR), както и да оттеглиш съгласието си за телефона.</p>
+<p>Сам в профила си можеш да промениш име, фамилия, телефон и имейл и да изтриеш профила си. За всичко останало пиши на <a href="mailto:privacy@callsliven.app">privacy@callsliven.app</a>. Отговаряме до 1 месец.</p>
+<p class="lg-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/></svg><span>Можеш да подадеш жалба до <strong>Комисията за защита на личните данни</strong>: <a href="https://www.cpdp.bg" target="_blank" rel="noopener">www.cpdp.bg</a>.</span></p>
+      </div>
+    </section>
 
-    <h2 id="security"><span class="n">8</span>Как пазим данните</h2>
-    <ul>
-      <li>Връзката е криптирана (HTTPS), а достъпът до всяка таблица е ограничен по роля на ниво база данни.</li>
-      <li>Администраторите влизат с парола и код от приложение (втори фактор).</li>
-      <li>Действията на администраторите се записват в журнал, който не може да се променя.</li>
-      <li>Ключовете към външните услуги са само на сървъра.</li>
-    </ul>
+    <section class="ix-card glass" id="security" aria-labelledby="security-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">8</span><h2 id="security-h">Как пазим данните</h2></div>
+      <div class="lg-doc">
+<ul>
+  <li>Връзката е криптирана (HTTPS), а достъпът до всяка таблица е ограничен по роля на ниво база данни.</li>
+  <li>Администраторите влизат с парола и код от приложение (втори фактор).</li>
+  <li>Действията на администраторите се записват в журнал, който не може да се променя.</li>
+  <li>Ключовете към външните услуги са само на сървъра.</li>
+</ul>
+      </div>
+    </section>
 
-    <h2 id="storage"><span class="n">9</span>Бисквитки и хранилище в браузъра</h2>
-    <p>Ползваме само това, без което сайтът не работи, затова няма банер за съгласие. Нищо от това не се ползва за проследяване или реклама.</p>
-    <table>
-      <thead><tr><th>Какво</th><th>За какво</th><th>Колко време</th></tr></thead>
-      <tbody>
-        <tr><td>Сесия на Supabase (localStorage)</td><td>Поддържа входа ти</td><td>До изход</td></tr>
-        <tr><td>language (localStorage)</td><td>Избраният език</td><td>Докато не го изтриеш</td></tr>
-        <tr><td>cs_code_sent (localStorage)</td><td>Брои изпратените кодове при регистрация и забравена парола (до 3 на час)</td><td>1 час</td></tr>
-        <tr><td>cs_email_code_sent (localStorage)</td><td>Брои изпратените кодове при смяна на имейл (до 3 на час)</td><td>1 час</td></tr>
-        <tr><td>cs_my_seen_… (localStorage)</td><td>Помни кога за последно си отворил „Моите сигнали“, за да отбележи новите промени</td><td>Докато не го изтриеш</td></tr>
-        <tr><td>cs_submit_draft (sessionStorage)</td><td>Пази попълненото във формата за сигнал (без снимките), ако презаредиш страницата</td><td>До затваряне на раздела или до 24 часа</td></tr>
-        <tr><td>cs_login_fails (sessionStorage)</td><td>Брои неуспешните входове за проверката срещу ботове</td><td>До затваряне на раздела</td></tr>
-        <tr><td>Cloudflare Turnstile</td><td>Проверка, че не си бот</td><td>Кратко</td></tr>
-      </tbody>
-    </table>
+    <section class="ix-card glass" id="storage" aria-labelledby="storage-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">9</span><h2 id="storage-h">Бисквитки и хранилище в браузъра</h2></div>
+      <div class="lg-doc">
+<p>Ползваме само това, без което сайтът не работи, затова няма банер за съгласие. Нищо от това не се ползва за проследяване или реклама.</p>
+<table><thead><tr><th>Какво</th><th>За какво</th><th>Колко време</th></tr></thead><tbody><tr><td>Сесия на Supabase (localStorage)</td><td data-label="За какво">Поддържа входа ти</td><td data-label="Колко време">До изход</td></tr><tr><td>language (localStorage)</td><td data-label="За какво">Избраният език</td><td data-label="Колко време">Докато не го изтриеш</td></tr><tr><td>cs_code_sent (localStorage)</td><td data-label="За какво">Брои изпратените кодове при регистрация и забравена парола (до 3 на час)</td><td data-label="Колко време">1 час</td></tr><tr><td>cs_email_code_sent (localStorage)</td><td data-label="За какво">Брои изпратените кодове при смяна на имейл (до 3 на час)</td><td data-label="Колко време">1 час</td></tr><tr><td>cs_my_seen_… (localStorage)</td><td data-label="За какво">Помни кога за последно си отворил „Моите сигнали“, за да отбележи новите промени</td><td data-label="Колко време">Докато не го изтриеш</td></tr><tr><td>cs_submit_draft (sessionStorage)</td><td data-label="За какво">Пази попълненото във формата за сигнал (без снимките), ако презаредиш страницата</td><td data-label="Колко време">До затваряне на раздела или до 24 часа</td></tr><tr><td>cs_login_fails (sessionStorage)</td><td data-label="За какво">Брои неуспешните входове за проверката срещу ботове</td><td data-label="Колко време">До затваряне на раздела</td></tr><tr><td>Cloudflare Turnstile</td><td data-label="За какво">Проверка, че не си бот</td><td data-label="Колко време">Кратко</td></tr></tbody></table>
+      </div>
+    </section>
 
-    <h2 id="changes"><span class="n">10</span>Промени в политиката</h2>
-    <p>При промяна версията се вдига и при следващото отваряне на сайта ще те помолим да прочетеш и приемеш новата версия.</p>
-  </article>
+    <section class="ix-card glass" id="changes" aria-labelledby="changes-h">
+      <div class="lg-h"><span class="n" aria-hidden="true">10</span><h2 id="changes-h">Промени в политиката</h2></div>
+      <div class="lg-doc">
+<p>При промяна версията се вдига и при следващото отваряне на сайта ще те помолим да прочетеш и приемеш новата версия.</p>
+      </div>
+    </section>
+
+  </div>
 </main>
 
-<button class="to-top" type="button" aria-label="Нагоре"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+<button class="lg-top" type="button" aria-label="Нагоре"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="index.html" aria-label="CallSliven – home">
+          <span class="crest" aria-hidden="true"><img src="assets/gerb.png" alt=""></span>
+          <span class="brand-text"><span class="brand-name">Call<em>Sliven</em></span></span>
+        </a>
+        <p class="footer-about" data-i18n="footAbout">Report everyday problems in Sliven and follow how they get fixed.</p>
+      </div>
+      <div>
+        <h4 data-i18n="footLinks">Quick links</h4>
+        <ul>
+          <li><a href="submit.html" data-i18n="ctaSubmit">Submit a report</a></li>
+          <li><a href="reports.html" data-i18n="navReports">Reports</a></li>
+          <li><a href="letters.html" data-i18n="navLetters">Letters, complaints, FOI</a></li>
+          <li><a href="help.html" data-i18n="navHelp">Help</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="footLegal">Legal</h4>
+        <ul>
+          <li><a href="privacy.html" data-i18n="privacy">Privacy policy</a></li>
+          <li><a href="terms.html" data-i18n="terms">Terms of use</a></li>
+          <li><a href="privacy.html#storage" data-i18n="cookies">Cookies</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 data-i18n="footContact">Contact</h4>
+        <address><span data-i18n="addr">Sliven Municipality<br>1 Tsar Osvoboditel Sq., 8800 Sliven</span><br><a href="mailto:contact@callsliven.bg">contact@callsliven.bg</a></address>
+        <a class="btn-112" href="tel:112"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-i18n="call112">Emergency? Call 112</span></a>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 CallSliven</div>
+  </div>
+</footer>
+
+<script src="vendor/leaflet-1.9.4/leaflet.js"></script>
+<script src="js/config.js"></script>
+<script src="js/common.js"></script>
+<script src="js/info.js"></script>
 <script src="js/legal.js"></script>
 </body>
 </html>

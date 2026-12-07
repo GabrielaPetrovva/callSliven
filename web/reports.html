@@ -3,118 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- CallSliven — public reports (PUB-1…3): list + map, only real data from search_public_reports / public_map_points.
-     Filters: search, category, status, town or village (public_settlements, migration 028), period, sort.
-     Close pins are grouped on the map (Leaflet.markercluster, PUB-1). -->
+<!-- CallSliven — public reports (PUB-1…4): a list on the left and the chosen report on the right, over a blurred map.
+     Only real data: search_public_reports (list), public_settlements (places), get_public_report (the chosen report).
+     No photos anywhere: report photos are never public. Filters and the chosen report (?n=) stay in the URL. -->
 <title>Сигнали · CallSliven</title>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
-<link rel="stylesheet" href="vendor/leaflet.markercluster-1.5.3/MarkerCluster.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/reports.css">
-<link rel="stylesheet" href="css/cluster.css">
+<!-- page transitions without console errors (must be in <head>) -->
+<script src="js/vt.js"></script>
 </head>
 <body class="page-reports">
 
 <a class="skip" href="#main" data-i18n="skip">Към съдържанието</a>
 
+<!-- the old top bar: hidden (the left rail from common.js replaces it), kept for the user menu code -->
 <header class="navbar solid" id="navbar">
   <nav class="nav-inner" aria-label="Main">
-    <a class="brand" href="index.html" aria-label="CallSliven – home">
-      <span class="crest" aria-hidden="true">
-        <svg viewBox="0 0 36 44" fill="none"><path d="M3 4h30v17c0 10.5-6.6 17.2-15 20C9.6 38.2 3 31.5 3 21V4z" fill="#1F6B34" stroke="#BFDB8C" stroke-width="1.6"/><path d="M9 25l5-7 4 4 3-5 6 8" stroke="#EEF3EA" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg>
-        <img src="assets/gerb.png" alt="">
-      </span>
-      <span class="brand-text">
-        <span class="brand-name">Call<em>Sliven</em></span>
-        <span class="brand-sub" data-i18n="brandSub">Reports for Sliven Municipality</span>
-      </span>
-    </a>
-
-    <ul class="nav-links" id="nav-links">
-      <li><a href="reports.html" data-i18n="navReports">Reports</a></li>
-      <li><a href="letters.html" data-i18n="navLetters">Letters, complaints, FOI</a></li>
-      <li><a href="help.html" data-i18n="navHelp">Help</a></li>
-    </ul>
-
+    <a class="brand" href="index.html" aria-label="CallSliven – home"><span class="brand-text"><span class="brand-name">Call<em>Sliven</em></span></span></a>
+    <ul class="nav-links" id="nav-links"><li><a href="reports.html" data-i18n="navReports">Reports</a></li></ul>
     <div class="nav-right">
-      <div class="lang" role="group" aria-label="Language">
-        <button id="lang-en" class="active" data-lang="en" aria-pressed="true">EN</button>
-        <button id="lang-bg" data-lang="bg" aria-pressed="false">BG</button>
-      </div>
-      <a class="login" href="auth.html#login">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
-        <span data-i18n="login">Log in</span>
-      </a>
+      <a class="login" href="auth.html#login"><span data-i18n="login">Log in</span></a>
       <button class="menu-toggle" id="menu-toggle" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><span></span><span></span><span></span></button>
     </div>
   </nav>
 </header>
 
-<main id="main" class="reports-page">
-  <section class="page-head">
-    <div class="wrap page-head-inner">
+<!-- the map of Sliven, blurred, as the background (no interaction, nothing is read from it) -->
+<div class="bgmap" id="bgmap" aria-hidden="true"></div>
+
+<main id="main" class="rx">
+  <!-- title and filters -->
+  <section class="rx-top glass" aria-labelledby="rx-title">
+    <div class="rx-head">
       <div>
-        <h1 data-i18n="pageTitle">Сигнали <em>в Сливен</em></h1>
-        <p class="page-lead" id="count-line"></p>
+        <h1 id="rx-title" data-i18n="pageTitle">Сигнали в Сливен</h1>
+        <p class="rx-lead" id="count-line"></p>
       </div>
-      <a class="btn btn-accent btn-glow" href="submit.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="ctaSubmit">Подай сигнал</span></a>
+      <a class="rx-tomap" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+        <span data-i18n="toMap">Виж на картата</span>
+      </a>
+    </div>
+    <div class="rx-filters" id="filters" role="group" aria-label="Филтри" data-i18n-aria="filtersLabel">
+      <form class="rx-search" role="search" id="search-form">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <label for="q" class="sr-only" data-i18n="searchLabel">Търсене на сигнали</label>
+        <input id="q" name="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="Търси по улица или проблем">
+      </form>
+      <div class="dd-slot" id="dd-cat"></div>
+      <div class="dd-slot" id="dd-status"></div>
+      <div class="dd-slot" id="dd-place"></div>
+      <div class="rx-seg" role="group" aria-label="Период" data-i18n-aria="fPeriod" id="period">
+        <button type="button" data-period="7" data-i18n="p7">7 дни</button>
+        <button type="button" data-period="30" data-i18n="p30">30 дни</button>
+        <button type="button" data-period="all" data-i18n="pAll">Всички</button>
+      </div>
+      <div class="dd-slot" id="dd-sort"></div>
+    </div>
+    <div class="rx-active" id="active-bar" hidden>
+      <span id="active-text"></span>
+      <button type="button" class="rx-link" id="clear" data-i18n="clear">Изчисти филтрите</button>
     </div>
   </section>
 
-  <section class="filters" aria-label="Филтри" id="filters">
-    <div class="wrap">
-      <div class="filter-top">
-        <form class="r-search" role="search" id="search-form">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <label for="q" class="sr-only" data-i18n="searchLabel">Търсене на сигнали</label>
-          <input id="q" name="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="Търси по улица или проблем">
-        </form>
-        <div class="dd-slot" id="dd-cat"></div>
-        <div class="dd-slot" id="dd-status"></div>
-        <div class="dd-slot" id="dd-place"></div>
-        <div class="segmented" role="group" aria-label="Период" id="period">
-          <button type="button" data-period="7" data-i18n="p7">7 дни</button>
-          <button type="button" data-period="30" data-i18n="p30">30 дни</button>
-          <button type="button" data-period="all" data-i18n="pAll">Всички</button>
-        </div>
-        <div class="dd-slot sort" id="dd-sort"></div>
+  <div class="rx-grid">
+    <!-- the list -->
+    <section class="rx-list glass" aria-labelledby="list-title">
+      <div class="rx-list-head">
+        <h2 class="sr-only" id="list-title" data-i18n="listTitle">Списък със сигнали</h2>
+        <span id="list-sum"></span><span id="list-range"></span>
       </div>
-      <div class="active-bar" id="active-bar" hidden>
-        <span id="active-text"></span>
-        <button type="button" class="link-btn" id="clear" data-i18n="clear">Изчисти филтрите</button>
-      </div>
-    </div>
-  </section>
-
-  <section class="results wrap" id="results">
-    <div class="list-col">
-      <div class="alert-box" id="error" role="alert" hidden></div>
-      <ol class="report-list" id="list" aria-live="polite"></ol>
-      <div class="list-loading" id="loading"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
-      <button type="button" class="btn btn-soft more" id="more" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="more">Покажи още</span></button>
-      <div class="empty" id="empty" hidden>
-        <span class="empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg></span>
-        <h2 id="empty-title"></h2>
+      <div class="rx-alert" id="cat-error" role="alert" hidden></div>
+      <div class="rx-alert" id="error" role="alert" hidden></div>
+      <ol class="rx-rows" id="list" aria-live="polite"></ol>
+      <div class="rx-loading" id="loading"><i></i><i></i><i></i><i></i></div>
+      <div class="rx-empty" id="empty" hidden>
+        <span class="rx-empty-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg></span>
+        <h3 id="empty-title"></h3>
         <p id="empty-text"></p>
-        <button type="button" class="btn btn-accent" id="clear2" data-i18n="clear">Изчисти филтрите</button>
-        <a class="btn btn-accent" id="empty-submit" href="submit.html" data-i18n="ctaSubmit">Подай сигнал</a>
+        <button type="button" class="rx-btn" id="clear2" data-i18n="clear">Изчисти филтрите</button>
+        <a class="rx-btn" id="empty-submit" href="submit.html" data-i18n="ctaSubmit">Подай сигнал</a>
       </div>
-    </div>
-    <div class="map-col">
-      <div class="map-wrap">
-        <div id="map" role="region" aria-label="Карта на сигналите"></div>
-        <div class="map-legend" id="legend" role="group" aria-label="Статус"></div>
-        <p class="map-note" data-i18n="approx">Местата са показани приблизително.</p>
-      </div>
-    </div>
-  </section>
+      <div class="rx-more-wrap"><button type="button" class="rx-btn" id="more" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="more">Покажи още</span></button></div>
+    </section>
 
-  <button type="button" class="view-toggle" id="view-toggle" aria-pressed="false">
-    <svg class="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
-    <svg class="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
-    <span id="view-toggle-text"></span>
-  </button>
+    <!-- the chosen report (desktop: beside the list; phone: full screen over it) -->
+    <aside class="rx-detail glass" id="detail" aria-labelledby="d-title" hidden>
+      <div class="rx-d-top">
+        <span class="rx-d-ico" id="d-ico" aria-hidden="true"></span>
+        <button type="button" class="rx-d-x" id="d-close" aria-label="Затвори" data-i18n-aria="close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <p class="rx-d-cat" id="d-cat"></p>
+      <h2 class="rx-d-title" id="d-title" tabindex="-1"></h2>
+      <div class="rx-d-pills"><span id="d-status"></span><span class="rx-d-no" id="d-no"></span></div>
+      <p class="rx-d-desc" id="d-desc"></p>
+      <dl class="rx-d-facts">
+        <div><dt data-i18n="fPlaceT">Място</dt><dd id="d-place"></dd></div>
+        <div><dt data-i18n="fSubmitted">Подаден</dt><dd id="d-created"></dd></div>
+        <div><dt data-i18n="fUpdated">Последна промяна</dt><dd id="d-updated"></dd></div>
+        <div id="d-more-wrap"><dt data-i18n="fSupport">Подкрепа</dt><dd id="d-more"></dd></div>
+      </dl>
+      <h3 class="sr-only" data-i18n="timeline">Хронология</h3>
+      <ol class="rx-d-tl" id="d-tl"></ol>
+      <p class="rx-d-approx" data-i18n="approx">Мястото е показано приблизително.</p>
+      <div class="rx-d-acts">
+        <a class="rx-d-map" id="d-map" href="index.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+          <span data-i18n="showOnMap">Отвори сигнала</span>
+        </a>
+        <button type="button" class="rx-d-share" id="d-share">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>
+          <span data-i18n="share">Сподели</span>
+        </button>
+      </div>
+      <p class="rx-d-load" id="d-load" role="status" hidden></p>
+    </aside>
+  </div>
+  <p class="rx-toast" id="toast" role="status" aria-live="polite"></p>
 </main>
 
 <footer class="footer">
@@ -122,10 +131,7 @@
     <div class="footer-grid">
       <div>
         <a class="brand" href="index.html" aria-label="CallSliven – home">
-          <span class="crest" aria-hidden="true">
-            <svg viewBox="0 0 36 44" fill="none"><path d="M3 4h30v17c0 10.5-6.6 17.2-15 20C9.6 38.2 3 31.5 3 21V4z" fill="#1F6B34" stroke="#BFDB8C" stroke-width="1.6"/><path d="M9 25l5-7 4 4 3-5 6 8" stroke="#EEF3EA" stroke-width="1.8" stroke-linejoin="round" fill="none"/></svg>
-            <img src="assets/gerb.png" alt="">
-          </span>
+          <span class="crest" aria-hidden="true"><img src="assets/gerb.png" alt=""></span>
           <span class="brand-text"><span class="brand-name">Call<em>Sliven</em></span></span>
         </a>
         <p class="footer-about" data-i18n="footAbout">Report everyday problems in Sliven and follow how they get fixed.</p>
@@ -133,7 +139,8 @@
       <div>
         <h4 data-i18n="footLinks">Quick links</h4>
         <ul>
-          <li><a href="auth.html#login" data-i18n="ctaSubmit">Submit a report</a></li>
+          <li><a href="submit.html" data-i18n="ctaSubmit">Submit a report</a></li>
+          <li><a href="index.html" data-i18n="navMap">Map of reports</a></li>
           <li><a href="reports.html" data-i18n="navReports">Reports</a></li>
           <li><a href="letters.html" data-i18n="navLetters">Letters, complaints, FOI</a></li>
           <li><a href="help.html" data-i18n="navHelp">Help</a></li>
@@ -149,7 +156,7 @@
       </div>
       <div>
         <h4 data-i18n="footContact">Contact</h4>
-        <address><span data-i18n="addr">Sliven Municipality<br>1 Tsar Osvoboditel Sq., 8800 Sliven</span><br><a href="mailto:contact@callsliven.bg">contact@callsliven.bg</a></address>
+        <address><span data-i18n="addr"></span></address>
         <a class="btn-112" href="tel:112"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span data-i18n="call112">Emergency? Call 112</span></a>
       </div>
     </div>
@@ -158,7 +165,6 @@
 </footer>
 
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
-<script src="vendor/leaflet.markercluster-1.5.3/leaflet.markercluster.js"></script>
 <script src="js/config.js"></script>
 <script src="js/common.js"></script>
 <script src="js/public-data.js"></script>
