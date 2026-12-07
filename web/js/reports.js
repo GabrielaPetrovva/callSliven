@@ -168,7 +168,7 @@
     if (r.out_more_count > 0) right.append(el('span', 'rx-m', CS.t('moreN')(Number(r.out_more_count))));
     b.append(ico, mid, right);
     // phone: straight to the full report on the map page; desktop: the panel on the right
-    b.addEventListener('click', () => { if (phone()) location.href = openUrl(r.out_number); else choose(r.out_number, true); });
+    b.addEventListener('click', () => { if (phone()) openReport(r.out_number); else choose(r.out_number, true); });
     li.append(b);
     return li;
   }
@@ -221,7 +221,12 @@
   $('#more').addEventListener('click', () => { $('#more').classList.add('loading'); $('#more').disabled = true; loadPage(false); });
 
   /* ═════════ The chosen report ═════════ */
-  const openUrl = n => `index.html?n=${encodeURIComponent(n)}`;
+  // a report opens on the map page; "from=reports" makes its back arrow return here (home.js)
+  const openUrl = n => `index.html?n=${encodeURIComponent(n)}&from=reports`;
+  // remember this exact address (filters, page) so the map page can come back to it
+  const keepBack = () => { try { sessionStorage.setItem('cs_back_reports', location.href); } catch (e) {} };
+  const openReport = n => { keepBack(); location.href = openUrl(n); };
+  $('#d-map').addEventListener('click', keepBack);                 // "Open the report" on a computer
   let dSeq = 0, openedFromList = false;
   const detail = $('#detail');
   function showDetail(on) {

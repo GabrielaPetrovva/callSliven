@@ -35,7 +35,7 @@
       emptyT:'Няма сигнали по тези филтри', emptyX:'Опитай друга категория, статус или период.',
       eLoad:'Сигналите не се заредиха. Провери интернета си и презареди страницата.',
       // detail
-      toMapLong:'Обратно към картата', toMap:'Към картата', share:'Сподели', copyLink:'Копирай линка', link:'Линк',
+      toMapLong:'Обратно към картата', toMap:'Към картата', toReportsLong:'Обратно към сигналите', toReports:'Към сигналите', share:'Сподели', copyLink:'Копирай линка', link:'Линк',
       copied:'Линкът е копиран', copyFail:'Линкът не се копира. Копирай го от адресната лента.',
       approxPlace:'Мястото е показано приблизително', timeline:'Хронология', status:'Статус', loading:'Зарежда се…',
       reportNo:n => `Сигнал № ${n}`, submitted:d => `Подаден ${d}`, lastChange:'Последна промяна', noAddr:'Адресът не е определен',
@@ -74,7 +74,7 @@
       noneT:'No public reports yet', noneX:'When citizens submit reports and they pass review, you will see them on the map.',
       emptyT:'No reports match these filters', emptyX:'Try another category, status or period.',
       eLoad:"Reports didn't load. Check your internet and reload the page.",
-      toMapLong:'Back to the map', toMap:'To the map', share:'Share', copyLink:'Copy the link', link:'Link',
+      toMapLong:'Back to the map', toMap:'To the map', toReportsLong:'Back to the reports', toReports:'To the reports', share:'Share', copyLink:'Copy the link', link:'Link',
       copied:'Link copied', copyFail:"The link wasn't copied. Copy it from the address bar.",
       approxPlace:'The place is shown approximately', timeline:'Timeline', status:'Status', loading:'Loading…',
       reportNo:n => `Report No. ${n}`, submitted:d => `Submitted ${d}`, lastChange:'Last change', noAddr:'Address not determined',
@@ -350,9 +350,27 @@
     drawDetailMap(r);
     $('#dt-title').focus({ preventScroll:true });
   }
+  // Opened from the Reports page (index.html?n=…&from=reports): the back arrow, ✕ and Esc return there.
+  // reports.js keeps the exact Reports address (filters included) in sessionStorage; when that page is the one
+  // we came from, history.back() also keeps its scroll position, otherwise it is opened again.
+  const FROM_REPORTS = new URLSearchParams(location.search).get('from') === 'reports';
+  function backToReports() {
+    let back = null;
+    try { back = sessionStorage.getItem('cs_back_reports'); sessionStorage.removeItem('cs_back_reports'); } catch (e) {}
+    if (back && document.referrer === back && history.length > 1) history.back();
+    else location.href = back || 'reports.html';
+  }
+  if (FROM_REPORTS) {
+    // "Back to the map" becomes "Back to the reports"
+    $$('[data-i18n="toMapLong"]').forEach(el => { el.dataset.i18n = 'toReportsLong'; });
+    $$('[data-i18n="toMap"]').forEach(el => { el.dataset.i18n = 'toReports'; });
+    $$('[data-i18n-aria="toMapLong"]').forEach(el => { el.dataset.i18nAria = 'toReportsLong'; });
+  }
+
   // ✕, Esc, "Back to the map": go back in history if we added the entry, so Back and ✕ behave the same
   function closeReport() {
     if (detail.hidden) return;
+    if (FROM_REPORTS) { backToReports(); return; }
     if (openedByUs && history.state && history.state.n) { history.back(); return; }
     history.replaceState(null, '', urlFor(null));
     hideDetail();
