@@ -1,5 +1,6 @@
 // lib.ts — чиста логика без мрежа и база: проверка на входа и пречистване на текст.
 // sanitize и buildLetterText ползва и send-emails (писмата до институциите).
+import { hasProfanity } from "./profanity.ts";
 
 export const LIMITS = {
   titleMin: 5,
@@ -148,6 +149,9 @@ export function sanitize(input: string, opts: SanitizeOptions = {}): Sanitized {
     if (upper / letters.length > 0.7) reasons.add("caps");
   }
   if (/(.)\1{9,}/su.test(t)) reasons.add("repeat");
+
+  // нецензурни или обидни думи (profanity.ts): текстът остава същият, сигналът чака преглед
+  if (hasProfanity(input)) reasons.add("profanity");
 
   return { text: t, reasons: [...reasons] };
 }
