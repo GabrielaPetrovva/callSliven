@@ -662,3 +662,18 @@ html:has(body.page-home){background:#FAFAF8}
   .m-pill > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 @media (max-width:860px){ .pl-place{display:none} }
+
+/* ═════════ Phone: the menu button and the search follow the page down ═════════
+   The row is fixed to the top of the screen; the category chips stay with the map.
+   .stage gets a z-index so the fixed row stays above the sections that follow (they are positioned too).
+   An open report (.detail, z-index 70) and the phone menu (.msheet, 80) still cover it. */
+@media (max-width:860px){
+  .stage{z-index:20}
+  /* the row lives inside .cp, so .cp must be above the pill and the zoom buttons (both z-index 2, later in the page) */
+  .stage > .cp{z-index:5;padding-top:58px}
+  .cp-row{position:fixed;z-index:21;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top, 0px))}
+  /* almost solid, so the white pill and the page do not show through while they pass under it */
+  .cp-row .m-menu{flex:none}
+  .cp-row .cp-search{min-width:0}
+  .cp-row .m-menu,.cp-row .cp-search{background:rgba(44,48,46,.96);box-shadow:0 14px 30px -14px rgba(0,0,0,.55)}
+}
