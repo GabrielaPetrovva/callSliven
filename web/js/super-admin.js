@@ -3,7 +3,8 @@
    The browser decides nothing about access: every function checks is_super_admin() (role + aal2) in the database,
    and every change needs a reason that goes into the Audit Log. Texts from the database go in with textContent (SEC-5).
    Email and phone are never listed: they come only from super_admin_get_contact, are kept in memory only
-   while that account is open, and are gone after closing it or reloading the page. */
+   while that account is open, and are gone after closing it or reloading the page.
+   The three tabs are bento tiles with a number each: staff accounts, the sending state, log entries today. */
 (() => {
   const { $, $$ } = CS;
 
@@ -13,6 +14,9 @@
       docTitle:'Super Admin', deniedT:'Нямаш достъп', deniedX:'Тази страница е само за Super Admin.', deniedAdminX:'Тази страница е само за Super Admin. Сигналите са в админ панела.',
       toHome:'Към началото', close:'Затвори', more:'Покажи още', cancel:'Отказ',
       tabAccounts:'Акаунти', tabSending:'Изпращане', tabLog:'Журнал', flagPaused:'спряно',
+      // the numbers on the tab tiles
+      vStaff:n => `${n} ${n === 1 ? 'служител' : 'служители'}`, vOn:'Включено', vOff:'Спряно', vDemo:'демо режим', vReal:(n, t) => `реално: ${n} от ${t}`,
+      vToday:n => n === 1 ? '1 запис днес' : `${n} записа днес`, vTodayMany:n => `${n}+ записа днес`,
       // accounts
       uSearchLabel:'Търсене на акаунт', uSearchPh:'Име, точен имейл или № на сигнал', fRole:'Роля',
       uHint:'Имейл се търси само по точен адрес. Имейлът и телефонът не се показват в списъка — само с бутона „Покажи имейл и телефон“ и причина.',
@@ -93,6 +97,8 @@
       docTitle:'Super Admin', deniedT:'No access', deniedX:'This page is for a Super Admin only.', deniedAdminX:'This page is for a Super Admin only. Reports are in the admin panel.',
       toHome:'Back to home', close:'Close', more:'Show more', cancel:'Cancel',
       tabAccounts:'Accounts', tabSending:'Sending', tabLog:'Log', flagPaused:'paused',
+      vStaff:n => `${n} staff`, vOn:'On', vOff:'Paused', vDemo:'demo mode', vReal:(n, t) => `real: ${n} of ${t}`,
+      vToday:n => n === 1 ? '1 entry today' : `${n} entries today`, vTodayMany:n => `${n}+ entries today`,
       uSearchLabel:'Search accounts', uSearchPh:'Name, exact email or report number', fRole:'Role',
       uHint:'Email is matched only exactly. Email and phone are not shown in the list — only with the "Show email and phone" button and a reason.',
       roleAll:'All roles', r_citizen:'Citizen', r_admin:'Administrator', r_super_admin:'Super Admin',
@@ -240,6 +246,36 @@
   /* ═════════ State ═════════ */
   let sb = null, me = null, tab = 'accounts';
 
+  /* ═════════ The numbers on the tab tiles ═════════
+     staff: from the list without a search (super_admin_find_users gives the staff then);
+     sending: from app_settings and institutions; log: entries since midnight, counted page by page (100 a page, up to 500). */
+  const tv = { staff:null, sending:null, today:null, todayMore:false };
+  function renderTabValues() {
+    const set = (id, text) => { const e = $('#' + id); if (e && text != null) e.textContent = text; };
+    if (tv.staff !== null) set('val-accounts', tr('vStaff', tv.staff));
+    if (tv.sending) {
+      set('val-sending', CS.t(tv.sending.on ? 'vOn' : 'vOff'));
+      set('val-sending-x', tv.sending.real ? tr('vReal', tv.sending.real, tv.sending.total) : CS.t('vDemo'));
+      $('#tab-sending').classList.toggle('is-off', !tv.sending.on);
+    }
+    if (tv.today !== null) set('val-log', tv.todayMore ? tr('vTodayMany', tv.today) : tr('vToday', tv.today));
+  }
+  async function loadToday() {
+    const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+    let n = 0, before = null, more = false;
+    for (let page = 0; page < 5; page++) {
+      const { data, error } = await sb.rpc('super_admin_audit', { p_group:null, p_before_id:before, p_limit:100 });
+      if (error) { console.warn('[CallSliven] log count:', error); return; }
+      const rows = data || [];
+      const today = rows.filter(r => new Date(r.out_created_at) >= midnight);
+      n += today.length;
+      if (rows.length < 100 || today.length < rows.length) { more = false; break; }
+      before = rows[rows.length - 1].out_id; more = true;
+    }
+    tv.today = n; tv.todayMore = more;
+    renderTabValues();
+  }
+
   /* ═════════ Tabs (#accounts, #sending, #log) ═════════ */
   const TABS = ['accounts', 'sending', 'log'];
   function showTab(t) {
@@ -295,6 +331,7 @@
       if (code === 'not_super_admin') showAlert('e_not_super_admin');
     } else {
       users = data || []; uError = null;
+      if (!q && !urole) { tv.staff = users.length; renderTabValues(); }    // without a search the list is the staff
       if (sel) { const fresh = users.find(u => u.out_id === sel.out_id); if (fresh) sel = fresh; renderUser(); }
     }
     renderUsers();
@@ -395,7 +432,7 @@
     if (isStaff(u.out_role) && !u.out_has_mfa) body.append(el('div', 'd-box sa-warn', CS.t('boxNoMfa')));
     if (!u.out_email_confirmed) body.append(el('div', 'd-box sa-warn', CS.t('boxUnconfirmed')));
 
-    // actions
+    // actions (super-admin.css puts them in the dock at the bottom)
     const sec = el('section', 'd-actions');
     sec.append(el('h3', 'd-h', CS.t('actions')));
     const bar = el('div', 'act-bar');
@@ -463,7 +500,7 @@
           if (r.msg) return r.msg;
           toast(CS.t('okRole'));
           if (self && args.p_role !== 'super_admin') { location.href = 'admin.html'; return null; }
-          sel = { ...u, out_role:args.p_role }; uAct = null; renderUser(); loadUsers();
+          sel = { ...u, out_role:args.p_role }; uAct = null; renderUser(); loadUsers(); afterChange();
           return null;
         }
       });
@@ -484,7 +521,7 @@
           if (r.msg) return r.msg;
           toast(CS.t(off ? 'okOff' : 'okOn'));
           if (self && off) { CS.logout(); return null; }
-          sel = { ...u, out_active:!off }; uAct = null; renderUser(); loadUsers();
+          sel = { ...u, out_active:!off }; uAct = null; renderUser(); loadUsers(); afterChange();
           return null;
         }
       });
@@ -504,7 +541,7 @@
         const row = Array.isArray(r.data) ? r.data[0] : r.data;
         contact = { id:u.out_id, email:row && row.out_email, phone:row && row.out_phone, at:new Date() };
         uAct = null; renderUser();
-        if (logLoaded) loadLog(true);
+        afterChange();
         return null;
       }
     });
@@ -530,6 +567,9 @@
     if (!settings) return;
     const on = settings.sending_enabled !== false;
     $('#flag-paused').hidden = on;
+    const active = insts.filter(x => x.active);
+    tv.sending = { on, real:active.filter(x => x.real_send).length, total:active.length };
+    renderTabValues();
 
     // the big switch
     const sw = $('#switch-card'); sw.innerHTML = ''; sw.className = 'sa-card sa-switch ' + (on ? 'is-on' : 'is-off');
@@ -639,11 +679,10 @@
       }
       li.append(card); list.append(li);
     });
-    const act = insts.filter(x => x.active);
-    $('#inst-count').textContent = tr('instCount', act.filter(x => x.real_send).length, act.length);
+    $('#inst-count').textContent = tr('instCount', tv.sending.real, tv.sending.total);
   }
-  // a change shows up in the log at once
-  function afterChange() { if (logLoaded) loadLog(true); }
+  // a change shows up in the log at once, and in the "today" number on the Log tile
+  function afterChange() { if (logLoaded) loadLog(true); loadToday(); }
 
   /* ═════════════════════ Log ═════════════════════ */
   const PAGE = 50;
@@ -765,7 +804,7 @@
   document.addEventListener('cs:lang', () => {
     document.title = CS.t('docTitle') + ' · CallSliven';
     if (!sb) return;
-    renderRoleFilter(); renderGroupFilter(); renderUsers(); renderUser(); renderSending();
+    renderRoleFilter(); renderGroupFilter(); renderUsers(); renderUser(); renderSending(); renderTabValues();
     if (logLoaded) renderLog();
     if (alertKey) $('#alert .alert-text').textContent = CS.t(alertKey);
   });
@@ -793,7 +832,8 @@
     $('#panel').hidden = false;
     renderRoleFilter(); renderGroupFilter();
     showTab(location.hash.slice(1));
-    if (tab !== 'sending') loadSending();        // the "paused" mark on the tab is right from the start
+    if (tab !== 'sending') loadSending();        // the "paused" mark and the Sending tile are right from the start
     loadUsers();
+    loadToday();
   });
 })();

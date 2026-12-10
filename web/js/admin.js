@@ -1,7 +1,9 @@
 /* CallSliven — admin panel, part 1 (read only): ADM-1 access, ADM-3 list and filters, ADM-4 "needs attention",
    ADM-5 report detail, ADM-14 deadlines in yellow / red.
    The browser decides nothing about access: every table and function checks is_staff() (role + aal2) in the database.
-   Texts from the database always go in with textContent (SEC-5). Actions (approve, reject, send…) come in part 2. */
+   Texts from the database always go in with textContent (SEC-5). Actions (approve, reject, send…) come in part 2.
+   Look (admin.css): a bento strip of counters, a graphite table with a deadline bar per report,
+   and a graphite detail whose actions sit in a dock at the bottom. */
 (() => {
   const { $, $$ } = CS;
   const PAGE = 50;
@@ -12,7 +14,7 @@
       aTitle:'Админ <em>панел</em>', refresh:'Обнови', lead:(n, t) => `Отворени сигнали: ${n} · обновено в ${t}`,
       deniedT:'Нямаш достъп', deniedX:'Тази страница е само за администраторите на общината.', toHome:'Към началото',
       attTitle:'Изискват внимание',
-      tAll:'Всички', tSuspicious:'Подозрителни', tCritical:'Критични', tFirst:'Просрочена реакция', tResolve:'Просрочено решаване',
+      tAll:'Всички', tAllTile:'Отворени сигнали', tSuspicious:'Подозрителни', tCritical:'Критични', tFirst:'Просрочена реакция', tResolve:'Просрочено решаване',
       tFailed:'Неуспешна доставка', tManual:'За ръчно уведомяване',
       sysErr:n => `Системни грешки за последните 24 ч: ${n}. Super Admin ги вижда в журнала.`, queued:n => `В опашката за изпращане: ${n}.`,
       searchLabel:'Търсене', searchPh:'№ или текст от сигнала',
@@ -25,6 +27,7 @@
       found:n => `${n} ${n === 1 ? 'сигнал' : 'сигнала'}`, more:'Покажи още',
       emptyAll:'Няма сигнали по тези филтри.', emptyView:'Няма сигнали тук. Добре е.',
       lateFirst:'Просрочена първа реакция', lateResolve:'Просрочен срок за решаване', dispatchFailed:'Неуспешна доставка',
+      dueAfter:'след одобрение', dueFirstLate:'реакция просрочена',
       close:'Затвори', publicPage:'Публична страница',
       secOriginal:'Текст от подателя', secPublic:'Публичен текст (пречистен)', secPlace:'Място', secPhotos:'Снимки', secDeadlines:'Срокове',
       secRouting:'Класификация и институция', secTimeline:'Хронология', secDispatch:'Изпращания към институции', secLinks:'Дубликати',
@@ -82,7 +85,7 @@
       aTitle:'Admin <em>panel</em>', refresh:'Refresh', lead:(n, t) => `Open reports: ${n} · updated at ${t}`,
       deniedT:'No access', deniedX:'This page is for municipal administrators only.', toHome:'Back to home',
       attTitle:'Needs attention',
-      tAll:'All', tSuspicious:'Suspicious', tCritical:'Critical', tFirst:'First response overdue', tResolve:'Resolution overdue',
+      tAll:'All', tAllTile:'Open reports', tSuspicious:'Suspicious', tCritical:'Critical', tFirst:'First response overdue', tResolve:'Resolution overdue',
       tFailed:'Delivery failed', tManual:'Manual notice pending',
       sysErr:n => `System errors in the last 24 h: ${n}. A Super Admin sees them in the log.`, queued:n => `Waiting in the send queue: ${n}.`,
       searchLabel:'Search', searchPh:'# or text from the report',
@@ -95,6 +98,7 @@
       found:n => `${n} ${n === 1 ? 'report' : 'reports'}`, more:'Show more',
       emptyAll:'No reports match these filters.', emptyView:'Nothing here. Good.',
       lateFirst:'First response overdue', lateResolve:'Resolution deadline passed', dispatchFailed:'Delivery failed',
+      dueAfter:'after approval', dueFirstLate:'response overdue',
       close:'Close', publicPage:'Public page',
       secOriginal:'Text from the submitter', secPublic:'Public text (cleaned)', secPlace:'Place', secPhotos:'Photos', secDeadlines:'Deadlines',
       secRouting:'Classification and institution', secTimeline:'Timeline', secDispatch:'Sent to institutions', secLinks:'Duplicates',
@@ -203,13 +207,13 @@
   function hideAlert() { alertKey = null; $('#alert').classList.remove('show'); }
 
   /* ═════════ State ═════════ */
-  let sb = null, cats = [], subs = [], insts = [], counts = null;
+  let sb = null, cats = [], subs = [], insts = [], counts = null, openCount = null;
   const state = { view:'all', status:'open', cat:'', prio:'', sort:'newest', q:'' };
   let items = [], total = 0, seq = 0, failedIds = [];
   let settings = null;         // app_settings: sending_enabled, demo_email (staff can read)
 
   const VIEWS = [
-    { id:'all', key:'tAll', icon:'list' },
+    { id:'all', key:'tAll', tile:'tAllTile', icon:'list' },
     { id:'suspicious', key:'tSuspicious', icon:'eye', count:'out_suspicious_pending' },
     { id:'critical', key:'tCritical', icon:'alert', count:'out_critical_open', tone:'red' },
     { id:'first', key:'tFirst', icon:'clock', count:'out_first_response_overdue', tone:'yellow' },
@@ -218,16 +222,16 @@
     { id:'manual', key:'tManual', icon:'hand', count:'out_manual_pending', tone:'yellow' }
   ];
 
-  /* ═════════ Tiles: "needs attention" ═════════ */
+  /* ═════════ Tiles: "needs attention" (the first one shows the open reports) ═════════ */
   function renderTiles() {
     const box = $('#tiles'); box.innerHTML = '';
     VIEWS.forEach(v => {
-      const n = v.count && counts ? Number(counts[v.count]) : null;
-      const b = el('button', 'tile' + (v.tone && n ? ' tone-' + v.tone : '') + (n === 0 ? ' zero' : ''));
+      const n = v.count ? (counts ? Number(counts[v.count]) : null) : openCount;
+      const b = el('button', 'tile' + (v.id === 'all' ? ' tile-main' : '') + (v.tone && n ? ' tone-' + v.tone : '') + (v.count && n === 0 ? ' zero' : ''));
       b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', state.view === v.id);
       b.innerHTML = svg(v.icon, 'tile-ico');
-      b.append(el('span', 'tile-label', CS.t(v.key)));
-      if (n !== null) b.append(el('b', 'tile-n', String(n)));
+      b.append(el('span', 'tile-label', CS.t(v.tile || v.key)));
+      b.append(el('b', 'tile-n', n === null ? '·' : String(n)));
       b.addEventListener('click', () => { state.view = v.id; renderTiles(); renderFilters(); loadList(true); });
       box.append(b);
     });
@@ -333,20 +337,36 @@
     renderList();
   }
 
+  /* the "deadline" cell: what is left until the resolution deadline, with a bar that fills from submission to the deadline */
+  function dueCell(r, a, late) {
+    const cell = el('span', 'c-due' + (late ? ' ' + late : ''));
+    if (r.needs_review && r.status === 'new') { cell.classList.add('muted'); cell.textContent = CS.t('dueAfter'); return cell; }
+    if (!OPEN.includes(r.status) || !a.resolve_due) { cell.classList.add('muted'); cell.textContent = CS.t('none'); return cell; }
+    const start = new Date(r.created_at).getTime(), end = new Date(a.resolve_due).getTime();
+    const part = late ? 1 : Math.min(1, Math.max(0.03, (Date.now() - start) / Math.max(1, end - start)));
+    cell.append(el('span', 'c-due-t', late === 'warn' ? CS.t('dueFirstLate') : rel(a.resolve_due)));
+    const bar = el('span', 'c-bar'), fill = el('i');
+    fill.style.width = Math.round(part * 100) + '%';
+    bar.append(fill); cell.append(bar);
+    return cell;
+  }
+
   function row(r) {
     const a = r.report_admin || {}, p = r.report_private || {};
     const s = subs.find(x => x.id === r.subcategory_id), c = s && cats.find(x => x.id === s.category_id);
     const late = lateness(r, a);
     const li = el('li', 'a-row' + (late ? ' ' + late : '') + (openNumber === r.number ? ' selected' : ''));
     const btn = el('a', 'a-row-link'); btn.href = '#n=' + r.number;
-    const top = el('span', 'a-row-top');
-    top.append(el('span', 'a-num', '№' + r.number), statusPill(r));
-    if (a.priority) top.append(prioPill(a.priority));
-    if (late) { const d = el('span', 'late-dot ' + late); d.title = CS.t(late === 'late' ? 'lateResolve' : 'lateFirst'); d.setAttribute('aria-label', d.title); top.append(d); }
-    if (failedIds.includes(r.id)) top.append(pill('d-bad', CS.t('dispatchFailed')));
+    if (late) btn.title = CS.t(late === 'late' ? 'lateResolve' : 'lateFirst');
     // staff read the submitter's own wording; the public title can differ (personal data removed)
-    btn.append(top, el('span', 'a-row-title', p.original_title || r.title),
-      el('span', 'a-row-sub', [c && c.name, s && s.name].filter(Boolean).join(' · ') + ' · ' + rel(r.created_at)));
+    const main = el('span', 'c-main');
+    main.append(el('span', 'a-row-title', p.original_title || r.title));
+    const sub = el('span', 'a-row-sub', [c && c.name, s && s.name].filter(Boolean).join(' · ') + ' · ' + rel(r.created_at));
+    if (failedIds.includes(r.id)) sub.prepend(pill('d-bad', CS.t('dispatchFailed')), ' ');
+    main.append(sub);
+    const st = el('span', 'c-st'); st.append(statusPill(r));
+    const pr = el('span', 'c-pr'); if (a.priority) pr.append(prioPill(a.priority));
+    btn.append(el('span', 'a-num', '№' + r.number), main, st, pr, dueCell(r, a, late));
     li.append(btn);
     return li;
   }
@@ -377,7 +397,11 @@
       try { failedIds = await dispatchReportIds('failed'); renderList(); } catch (e) { console.warn('[CallSliven] dispatches:', e); }
     } else if (failedIds.length) { failedIds = []; renderList(); }
     const open = await sb.from('reports').select('id', { count:'exact', head:true }).in('status', OPEN);
-    if (!open.error) $('#lead').textContent = tr('lead', open.count || 0, new Date().toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' }));
+    if (!open.error) {
+      openCount = open.count || 0;
+      renderTiles();
+      $('#lead').textContent = tr('lead', openCount, new Date().toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' }));
+    }
   }
 
   /* ═════════ Detail ═════════ */
@@ -461,13 +485,13 @@
     const late = lateness(r, a);
     if (late) line.append(pill('late-' + late, CS.t(late === 'late' ? 'lateResolve' : 'lateFirst')));
     head.append(line, el('h2', 'd-title', p.original_title || r.title));
-    head.append(el('p', 'd-sub', [c && c.name, s && s.name].filter(Boolean).join(' · ')));
+    const subLine = el('p', 'd-sub', [c && c.name, s && s.name].filter(Boolean).join(' · '));
     if (['new', 'sent', 'in_progress', 'resolved', 'closed'].includes(r.status) && !r.needs_review) {
       const link = el('a', 'link', CS.t('publicPage') + ' →'); link.href = 'report.html?number=' + r.number; link.target = '_blank'; link.rel = 'noopener';
-      head.append(link);
+      subLine.append(' · ', link);
     }
+    head.append(subLine);
     body.append(head);
-    renderActions(body);
 
     // suspicious reasons
     if (r.needs_review && (a.suspicious_reasons || []).length) {
@@ -486,7 +510,7 @@
 
     // texts
     const t = section('secOriginal');
-    const facts = el('dl', 'facts');
+    const facts = el('dl', 'facts plain');
     facts.append(fact(CS.t('submitter'), name && (name.out_first_name || name.out_last_name)
       ? [name.out_first_name, name.out_last_name].filter(Boolean).join(' ') : CS.t('unknownUser')));
     facts.append(fact(CS.t('submitted'), fmt(p.created_at || r.created_at)));
@@ -507,7 +531,7 @@
       const due = (key, iso, overdue) => {
         const v = el('span', overdue ? 'due ' + overdue : 'due');
         v.textContent = iso ? fmt(iso) + ' · ' + rel(iso) : CS.t('none');
-        return fact(CS.t(key), v);
+        return fact(CS.t(key), v, overdue ? 'is-' + overdue : '');
       };
       const now = Date.now();
       f.append(due('dueFirst', a.first_response_due, r.status === 'new' && a.first_response_due && new Date(a.first_response_due) < now ? 'warn' : ''));
@@ -519,7 +543,7 @@
 
     // routing
     const ro = section('secRouting');
-    const rf = el('dl', 'facts');
+    const rf = el('dl', 'facts plain');
     rf.append(fact(CS.t('priority'), a.priority ? prioPill(a.priority) : CS.t('none')));
     rf.append(fact(CS.t('institution'), a.institution_id ? (inst(a.institution_id) || {}).name || '#' + a.institution_id : CS.t('noInst'), a.institution_id ? '' : 'warn'));
     if (a.cc_institution_id && a.cc_institution_id !== a.institution_id) rf.append(fact(CS.t('copyTo'), (inst(a.cc_institution_id) || {}).name || '#' + a.cc_institution_id));
@@ -527,7 +551,7 @@
 
     // place
     const pl = section('secPlace');
-    const pf = el('dl', 'facts');
+    const pf = el('dl', 'facts plain');
     pf.append(fact(CS.t('exactAddr'), p.exact_address || CS.t('noAddr')));
     pf.append(fact(CS.t('publicAddr'), r.public_address || CS.t('none')));
     pl.append(pf);
@@ -542,7 +566,7 @@
     }
     body.append(pl);
 
-    // photos
+    // photos (staff only; the public pages never show them)
     const ps = section('secPhotos');
     if (!photoCount) ps.append(el('p', 'd-note', CS.t('noPhotos')));
     else if (urls === null) ps.append(el('p', 'd-note bad', CS.t('photoFail')));
@@ -608,13 +632,16 @@
     });
     tl.append(ol); body.append(tl);
 
+    // the actions go last: a dock that stays at the bottom of the detail (admin.css)
+    renderActions(body);
+
     $('#d-loading').hidden = true; body.hidden = false;
     // the queue is sent every minute (send-emails); while something waits, the detail checks again every 15 s
     if (dispatches.some(d => d.status === 'queued' || d.status === 'sending')) {
       const mySeq = dSeq, n = openNumber;
       setTimeout(() => { if (mySeq === dSeq && openNumber === n && !actOpen && !document.hidden) openDetail(n); }, 15000);
     }
-    $('#detail').scrollTop = 0;
+    if (!actOpen) $('#detail').scrollTop = 0;
     if (dMap) { dMap.remove(); dMap = null; }
     if (ll && window.L) {
       dMap = L.map('d-map', { scrollWheelZoom:false, zoomControl:true }).setView(ll, 17);
@@ -648,7 +675,7 @@
   }
   const ACT = {
     send:     { key:'aSend',     cls:'btn-accent' },
-    resend:   { key:'aResend',   cls:'btn-soft' },
+    resend:   { key:'aResend',   cls:'btn-accent' },
     approve:  { key:'aApprove',  cls:'btn-accent' },
     reject:   { key:'aReject',   cls:'btn-danger-soft' },
     status:   { key:'aStatus',   cls:'btn-soft' },
@@ -662,7 +689,9 @@
     const list = availableActions(r, a, p, children);
     if (!list.length && actOpen !== 'forward') return;
     const sec = el('section', 'd-actions');
-    sec.append(el('h3', 'd-h', CS.t('actions')));
+    sec.append(el('h3', 'd-h sr-only', CS.t('actions')));
+    // an open form sits above the buttons, inside the dock
+    if (actOpen && (list.includes(actOpen) || actOpen === 'forward')) sec.append(actionForm(actOpen, r, a, p));
     const bar = el('div', 'act-bar');
     list.forEach(k => {
       const b = el('button', 'btn btn-sm ' + ACT[k].cls + (actOpen === k ? ' on' : ''), CS.t(ACT[k].key));
@@ -671,7 +700,6 @@
       bar.append(b);
     });
     sec.append(bar);
-    if (actOpen && (list.includes(actOpen) || actOpen === 'forward')) sec.append(actionForm(actOpen, r, a, p));
     body.append(sec);
   }
 

@@ -533,9 +533,10 @@
     /* ═════════ Left glass rail (desktop) + floating glass menu (phones), on every page ═════════
        The home page has its own copy in index.html (with the map panel); everywhere else it is built here,
        so the pages keep their HTML. The old top bar stays in the HTML (for the user menu code) but is hidden.
-       Staff panels (page-admin) keep their own layout. */
+       The staff panels (page-admin) get the rail too, without the language switch (they are Bulgarian only).
+       "Admin panel" shows for staff and "Super Admin" only for a Super Admin (renderRailUser / renderUser). */
     initRail() {
-      if (bgOnly || $('#rail')) return;
+      if ($('#rail')) return;
       const sv = (d, w = '1.8') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
       const I = {
         map:'<path d="m9 4-6 2.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/>',
@@ -545,18 +546,21 @@
         help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
         mine:'<path d="M9 4h6M8 2h8v4H8z"/><rect x="4" y="4" width="16" height="18" rx="2.5"/><path d="M8 11h8M8 15h5"/>',
         shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3z"/>',
+        key:'<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16 7l3 3M18 5l2 2"/>',
         user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
         plus:'<path d="M12 5v14M5 12h14"/>', menu:'<path d="M4 7h16M4 12h16M4 17h10"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>'
       };
       const here = (location.pathname.split('/').pop() || 'index.html').replace(/(\.html)?$/, '.html');
       const items = [
         ['index.html', 'navMap', 'map'], ['reports.html', 'navReports', 'list', ['report.html']], ['letters.html', 'navLetters', 'mail'],
-        ['help.html', 'navHelp', 'help'], ['my-reports.html', 'myReports', 'mine', [], 'u-only'], ['admin.html', 'adminPanel', 'shield', ['super-admin.html'], 'staff-only']
+        ['help.html', 'navHelp', 'help'], ['my-reports.html', 'myReports', 'mine', [], 'u-only'], ['admin.html', 'adminPanel', 'shield', [], 'staff-only'],
+        ['super-admin.html', 'superAdmin', 'key', [], 'super-only']
       ];
       const on = (href, also = []) => href === here || also.includes(here);
       const li = (sheet) => ([href, key, ic, also, cls]) =>
         `<li${cls ? ` class="${cls}" hidden` : ''}><a href="${href}"${on(href, also) ? ' class="on" aria-current="page"' : ''}>${sv(I[ic])}<span${sheet ? '' : ' class="tip"'} data-i18n="${key}">${CS.t(key)}</span></a></li>`;
-      const lang = cls => `<div class="lang ${cls}" role="group" aria-label="Language"><button data-lang="bg" aria-pressed="true">BG</button><button data-lang="en" aria-pressed="false">EN</button></div>`;
+      // no language switch on the Bulgarian-only staff panels
+      const lang = cls => bgOnly ? '' : `<div class="lang ${cls}" role="group" aria-label="Language"><button data-lang="bg" aria-pressed="true">BG</button><button data-lang="en" aria-pressed="false">EN</button></div>`;
       const rail = document.createElement('nav');
       rail.className = 'rail'; rail.id = 'rail'; rail.setAttribute('aria-label', CS.t('mainNav')); rail.dataset.i18nAria = 'mainNav';
       rail.innerHTML = `<a class="rail-logo" href="index.html"><img src="assets/gerb.png" alt=""><span class="tip">CallSliven</span></a>

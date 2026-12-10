@@ -10,6 +10,7 @@
   Only for staff with a second factor (aal2): every table and function checks is_staff() in the database.
   Reads: admin_attention_counts, reports + report_admin + report_private, report_events, report_photos (signed links),
          report_dispatches, institutions (migration 021), staff_get_submitter_name.
+  Look: grey page, graphite surfaces, mint accent, the shared left glass rail (common.js builds it). Bulgarian only.
   Styles: fonts.css, base.css, profile.css (cards, alerts, buttons), leaflet.css, admin.css.
   Scripts: supabase-js, config.js, sb.js, leaflet, common.js, admin.js.
   The "Super Admin" button (class super-only) is shown by common.js only to a Super Admin.
@@ -24,6 +25,7 @@
 
 <a class="skip" href="#main" data-i18n="skip">Към съдържанието</a>
 
+<!-- the old top bar stays for the user menu code; it is hidden where the rail is (base.css) -->
 <header class="navbar solid" id="navbar">
   <nav class="nav-inner" aria-label="Main">
     <a class="brand" href="index.html" aria-label="CallSliven – home">
@@ -44,10 +46,6 @@
     </ul>
 
     <div class="nav-right">
-      <div class="lang" role="group" aria-label="Language">
-        <button id="lang-en" class="active" data-lang="en" aria-pressed="true">EN</button>
-        <button id="lang-bg" data-lang="bg" aria-pressed="false">BG</button>
-      </div>
       <a class="login" href="auth.html#login">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
         <span data-i18n="login">Log in</span>
@@ -86,32 +84,33 @@
     </section>
 
     <div id="panel" hidden>
-      <!-- ═════════ Needs attention (ADM-4) ═════════ -->
+      <!-- ═════════ Needs attention (ADM-4): the bento strip; the first tile is "open reports" ═════════ -->
       <section class="attention" aria-labelledby="att-h">
         <h2 class="sr-only" id="att-h" data-i18n="attTitle">Изискват внимание</h2>
         <div class="tiles" id="tiles" role="tablist"></div>
         <p class="sys-note" id="sys-note" hidden></p>
       </section>
 
-      <!-- ═════════ Filters (ADM-3) ═════════ -->
-      <div class="filters" id="filters">
-        <form class="a-search" id="search-form" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-          <label for="q" class="sr-only" data-i18n="searchLabel">Търсене</label>
-          <input id="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="№ или текст от сигнала">
-        </form>
-        <div id="dd-status"></div>
-        <div id="dd-cat"></div>
-        <div id="dd-prio"></div>
-        <div id="dd-sort"></div>
-      </div>
-
       <div class="admin-grid" id="grid">
-        <!-- ═════════ List ═════════ -->
+        <!-- ═════════ List: filters (ADM-3) + table ═════════ -->
         <section class="list-col" aria-labelledby="list-h">
+          <div class="filters" id="filters">
+            <form class="a-search" id="search-form" role="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+              <label for="q" class="sr-only" data-i18n="searchLabel">Търсене</label>
+              <input id="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="№ или текст от сигнала">
+            </form>
+            <div id="dd-status"></div>
+            <div id="dd-cat"></div>
+            <div id="dd-prio"></div>
+            <div id="dd-sort"></div>
+          </div>
           <div class="list-head">
             <h2 id="list-h" class="list-title"></h2>
             <span class="list-count" id="count"></span>
+          </div>
+          <div class="a-thead" aria-hidden="true">
+            <span>№</span><span>Сигнал</span><span>Статус</span><span>Приоритет</span><span>Срок за решаване</span>
           </div>
           <div class="skeleton-wrap" id="loading"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
           <ol class="a-list" id="list" aria-live="polite"></ol>
@@ -119,7 +118,7 @@
           <button type="button" class="btn btn-soft more" id="more" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="more">Покажи още</span></button>
         </section>
 
-        <!-- ═════════ Detail (ADM-5) ═════════ -->
+        <!-- ═════════ Detail (ADM-5): graphite card, the actions sit in a dock at the bottom ═════════ -->
         <aside class="detail-col" id="detail" aria-label="Детайл на сигнала" hidden>
           <div class="detail-card">
             <div class="d-top">
