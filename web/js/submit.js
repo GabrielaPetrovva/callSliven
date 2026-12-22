@@ -2,6 +2,7 @@
    1. category → subcategory (from the database: default_priority, requires_photo, hide_exact_address)
    2. place on the map (the real map fills the screen):
       computer — click on the map or drag the marker; phone — the marker stays in the middle and the map moves under it.
+      Address search (SUB-3, SUB-4): suggestions from the Edge Function geocode-search; a choice only moves the marker.
       GPS with an accuracy circle; confirmation is required; nearby duplicates.
    3. title, description and up to 3 photos (shrunk in the browser, uploaded to tmp/<user>/<key>/); on phones also "take a photo".
    4. review, Turnstile, then the Edge Function submit-report does all checks on the server.
@@ -17,6 +18,7 @@
   const CENTER = [42.6824, 26.3229];                          // Sliven centre
   const AREA = [[42.30, 25.75], [42.95, 26.85]];               // a little wider than the municipality; the exact border is checked on the server
   const DRAFT_KEY = 'cs_submit_draft', KEY_TTL = 24 * 3600e3;  // SUB-13: one key per form, valid 24 h
+  const ADDR_MIN = 3, ADDR_WAIT = 350;                         // address search: from the 3rd letter, after a short pause in the typing
   const mq = matchMedia('(max-width:860px)');                  // same width as the phone layout in submit.css
   const phone = () => mq.matches;
 
@@ -33,7 +35,11 @@
       tPhoto:'нужна е снимка', tHidden:'точното място не се публикува',
       n112t:'Има ли опасност за хора в момента?', n112d:'Звънни на 112. Сигналът тук не стига веднага до спешните служби.',
       n112s:'<b>Опасност за хора?</b> Звънни на <a href="tel:112">112</a>. Сигналът тук не стига веднага до спешните служби.',
-      mapHint:'Кликни на картата или премести маркера точно на мястото на проблема.', pinHint:'Премести картата под маркера', mapAria:'Карта',
+      mapHint:'Потърси адрес или кликни на картата. После премести маркера точно на мястото.', pinHint:'Премести картата под маркера', mapAria:'Карта',
+      addrLabel:'Търсене на адрес', addrPh:'Търси улица, място или село', addrClear:'Изчисти търсенето', addrList:'Предложения', addrOnly:'Само места в община Сливен',
+      addrPlace:'населено място', addrFound:n => n === 1 ? '1 предложение' : `${n} предложения`,
+      addrNone:'Няма такова място в община Сливен. Сложи маркера на картата.', addrPart:'Улиците не се търсят в момента, само населените места. Сложи маркера на картата.',
+      addrLimit:'Твърде много търсения за кратко време. Сложи маркера на картата или опитай след малко.', addrOff:'Търсенето не работи в момента. Сложи маркера на картата.',
       gps:'Моето местоположение', gpsBusy:'Търся…', placeT:'Избрано място', placeNone:'Още не е избрано',
       accuracy:m => `точност ±${m} м`, hideNote:'За тази категория публично се показват само улицата или кварталът, не точното място.',
       confirm:'Потвърждавам, че маркерът е на мястото на проблема.',
@@ -82,7 +88,11 @@
       tPhoto:'photo needed', tHidden:'exact place not published',
       n112t:'Is anyone in danger right now?', n112d:"Call 112. A report here doesn't reach the emergency services straight away.",
       n112s:"<b>Anyone in danger?</b> Call <a href=\"tel:112\">112</a>. A report here doesn't reach the emergency services straight away.",
-      mapHint:'Click on the map or drag the marker to the exact place of the problem.', pinHint:'Move the map under the marker', mapAria:'Map',
+      mapHint:'Search for an address or click on the map. Then move the marker to the exact place.', pinHint:'Move the map under the marker', mapAria:'Map',
+      addrLabel:'Address search', addrPh:'Search a street, place or village', addrClear:'Clear the search', addrList:'Suggestions', addrOnly:'Only places in Sliven Municipality',
+      addrPlace:'town or village', addrFound:n => n === 1 ? '1 suggestion' : `${n} suggestions`,
+      addrNone:'There is no such place in Sliven Municipality. Put the marker on the map.', addrPart:'Streets cannot be searched right now, only towns and villages. Put the marker on the map.',
+      addrLimit:'Too many searches in a short time. Put the marker on the map or try again in a while.', addrOff:"The search isn't working right now. Put the marker on the map.",
       gps:'My location', gpsBusy:'Locating…', placeT:'Chosen place', placeNone:'Not chosen yet',
       accuracy:m => `accuracy ±${m} m`, hideNote:'For this category only the street or neighbourhood is shown publicly, not the exact place.',
       confirm:'I confirm the marker is at the place of the problem.',
@@ -203,6 +213,7 @@
   function go(n, focus = true) {
     const prev = st.step;
     st.step = n; finished = false; save();
+    addr.close();
     $$('.step').forEach(s => { s.hidden = +s.dataset.step !== n; });
     $('#done').hidden = true;
     const onMap = n === 2;
@@ -317,8 +328,8 @@
     CS.tiles(map);
     // computer: the point goes in the middle of the free map part, not under the panel
     if (!phone()) { quiet = true; map.panBy([-Math.round(panelEdge() / 2), 0], { animate:false }); quiet = false; }
-    map.on('click', e => { if (!phone()) setPoint(e.latlng.lat, e.latlng.lng, true); });
-    map.on('movestart', () => { if (!quiet && phone()) box.classList.add('moving'); });
+    map.on('click', e => { addr.close(); if (!phone()) { addr.clear(); setPoint(e.latlng.lat, e.latlng.lng, true); } });
+    map.on('movestart', () => { if (!quiet && phone()) { box.classList.add('moving'); addr.close(); } });
     map.on('moveend', onMoveEnd);
     if (window.ResizeObserver) new ResizeObserver(() => layoutPhone()).observe($('.step[data-step="2"]'));
     addEventListener('resize', () => layoutPhone());
@@ -338,7 +349,7 @@
   }
   mq.addEventListener && mq.addEventListener('change', () => { if (st.step === 2) setMode(); });
 
-  /* phone: the marker is drawn over the map, between the top bar and the sheet; the map moves under it */
+  /* phone: the marker is drawn over the map, between the search field and the sheet; the map moves under it */
   function pinPoint() {
     const y = parseFloat(box.style.getPropertyValue('--pin-y'));
     const size = map.getSize();
@@ -354,8 +365,9 @@
     if (!map || !phone() || box.hidden) return;
     const card = $('.step[data-step="2"]');
     const top = card.getBoundingClientRect().top;
-    // the tip of the marker: so its body sits in the middle of the free map part (56 px tall marker)
-    const y = Math.round(Math.max(150, (70 + top) / 2 + 28));
+    // the tip of the marker: so its body sits in the middle of the free map part (56 px tall marker);
+    // 126 = where the search field ends
+    const y = Math.round(Math.max(190, (126 + top) / 2 + 28));
     box.style.setProperty('--pin-y', y + 'px');
     box.style.setProperty('--sheet', Math.round(card.offsetHeight) + 'px');
     quiet = true; map.invalidateSize({ pan:false }); quiet = false;
@@ -369,6 +381,7 @@
     if (st.lat != null && map.distance(ll, [st.lat, st.lng]) < 1.5) return;   // the same place (rounding after a resize)
     if (accCircle) { accCircle.remove(); accCircle = null; }
     $('#pin-tip').classList.add('gone');
+    addr.clear();
     setPoint(ll.lat, ll.lng, true);
   }
 
@@ -379,7 +392,7 @@
     if (map && !phone()) {
       if (!marker) {
         marker = L.marker([st.lat, st.lng], { draggable:true, icon:pinIcon(), keyboard:true, autoPan:true }).addTo(map);
-        marker.on('dragend', () => { const p = marker.getLatLng(); if (accCircle) { accCircle.remove(); accCircle = null; } setPoint(p.lat, p.lng, true); });
+        marker.on('dragend', () => { const p = marker.getLatLng(); if (accCircle) { accCircle.remove(); accCircle = null; } addr.clear(); setPoint(p.lat, p.lng, true); });
       } else marker.setLatLng([st.lat, st.lng]);
     }
     hideAlert($('#a2'));
@@ -407,6 +420,7 @@
       accCircle = L.circle([lat, lng], { radius:accuracy, color:'#1D4A33', weight:1.5, fillColor:'#1D4A33', fillOpacity:.14, interactive:false }).addTo(map);
       if (phone()) showAtPin([lat, lng], Math.min(18, map.getBoundsZoom(accCircle.getBounds(), false, L.point(60, 60))));
       else { quiet = true; map.fitBounds(accCircle.getBounds(), { maxZoom:18, paddingTopLeft:[panelEdge() + 30, 30], paddingBottomRight:[30, 30] }); quiet = false; }
+      addr.clear();
       setPoint(lat, lng, true);
       lastAcc = accuracy; renderCoords();
       $('#pin-tip').classList.add('gone');
@@ -414,6 +428,133 @@
     { enableHighAccuracy:true, timeout:15000, maximumAge:30000 });
   });
   $('#confirm').addEventListener('change', e => { st.confirmed = e.target.checked; save(); $('#confirm-field').classList.remove('invalid'); });
+
+  /* ═════════ Address search (SUB-3, SUB-4) ═════════
+     The text goes to the Edge Function geocode-search with the visitor's own token: up to 6 places, only inside the municipality,
+     the towns and villages first. A choice moves the marker and zooms in; the place still has to be confirmed.
+     When the marker is moved by hand afterwards the field is cleared, so it never shows an address that is no longer true.
+     Keyboard: arrows, Enter, Esc (combobox + listbox). The text of the search is not saved anywhere. */
+  const addr = (() => {
+    const wrap = $('#addr-box'), inp = $('#addr'), pop = $('#addr-pop'), list = $('#addr-list'), note = $('#addr-note'), x = $('#addr-x');
+    const card = wrap.closest('.step');
+    const PLACE = '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>', ADDRESS = '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>';
+    let items = [], act = -1, timer = null, seq = 0, ctrl = null, noteKey = null, asked = '';
+
+    function setNote(key) { noteKey = key; note.textContent = key ? CS.t(key) : ''; note.hidden = !key; }
+    function stop() { clearTimeout(timer); seq++; if (ctrl) ctrl.abort(); ctrl = null; wrap.classList.remove('busy'); }
+    function close() {
+      pop.hidden = true; act = -1; card.classList.remove('addr-open');
+      inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant');
+    }
+    function clear() { stop(); items = []; inp.value = ''; x.hidden = true; setNote(null); close(); }
+
+    // the typed letters are marked in the suggestion; everything goes in as text (SEC-5)
+    function mark(el, text) {
+      const i = text.toLocaleLowerCase('bg').indexOf(asked.toLocaleLowerCase('bg'));
+      if (!asked || i < 0) { el.textContent = text; return; }
+      const b = document.createElement('b'); b.textContent = text.slice(i, i + asked.length);
+      el.append(text.slice(0, i), b, text.slice(i + asked.length));
+    }
+    function setAct(i) {
+      act = i;
+      [...list.children].forEach((li, k) => { li.classList.toggle('on', k === i); li.setAttribute('aria-selected', k === i); });
+      if (i >= 0) { inp.setAttribute('aria-activedescendant', 'addr-o' + i); list.children[i].scrollIntoView({ block:'nearest' }); }
+      else inp.removeAttribute('aria-activedescendant');
+    }
+    function render() {
+      list.innerHTML = '';
+      items.forEach((r, i) => {
+        const li = document.createElement('li');
+        li.id = 'addr-o' + i; li.className = 'addr-opt ' + (r.kind === 'place' ? 'place' : 'address'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
+        li.innerHTML = `<span class="addr-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${r.kind === 'place' ? PLACE : ADDRESS}</svg></span><span class="addr-t"><span class="addr-l"></span><small></small></span>`;
+        mark($('.addr-l', li), r.label);
+        const s = $('small', li); s.textContent = r.sub || (r.kind === 'place' ? CS.t('addrPlace') : ''); s.hidden = !s.textContent;
+        li.addEventListener('mousedown', e => e.preventDefault());           // keep the focus in the field until the click
+        li.addEventListener('mousemove', () => { if (act !== i) setAct(i); });
+        li.addEventListener('click', () => choose(i));
+        list.append(li);
+      });
+    }
+    function open() {
+      if (!items.length) return close();
+      render(); setAct(-1);
+      pop.hidden = false; inp.setAttribute('aria-expanded', 'true');
+      // computer: the list may be longer than the panel; let it hang out unless the panel itself has to scroll
+      card.classList.toggle('addr-open', !phone() && card.offsetHeight < innerHeight - 40);
+      $('#addr-live').textContent = CS.t('addrFound')(items.length);
+    }
+
+    async function search(q) {
+      const my = ++seq;
+      if (ctrl) ctrl.abort();
+      ctrl = new AbortController();
+      wrap.classList.add('busy');
+      let key = null, found = [];
+      try {
+        const { data: { session } } = await ctx.sb.auth.getSession();
+        if (!session) { if (my === seq) CS.requireUser(); return; }
+        const res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/geocode-search`, {
+          method:'POST', signal:ctrl.signal,
+          headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer ' + session.access_token, 'apikey':cfg.SUPABASE_ANON_KEY },
+          body:JSON.stringify({ q })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok) {
+          found = (Array.isArray(body.results) ? body.results : []).filter(r => r && r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+          key = body.degraded ? 'addrPart' : found.length ? null : 'addrNone';
+        } else {
+          console.warn('[CallSliven] geocode-search:', res.status, body);
+          key = res.status === 429 ? 'addrLimit' : 'addrOff';
+        }
+      } catch (e) {
+        if (my !== seq) return;
+        console.warn('[CallSliven] geocode-search:', e);
+        key = 'addrOff';
+      }
+      if (my !== seq) return;                                   // the visitor typed on, chose something or left the step
+      wrap.classList.remove('busy'); ctrl = null;
+      items = found; asked = q;
+      setNote(key);
+      if (document.activeElement === inp) open(); else close();
+    }
+
+    function choose(i) {
+      const r = items[i]; if (!r || !map) return;
+      stop(); setNote(null); close();
+      inp.value = r.label; x.hidden = false;
+      if (phone()) inp.blur();                                  // hides the keyboard
+      const ll = [r.lat, r.lng], zoom = r.kind === 'place' ? 15 : 17;
+      if (accCircle) { accCircle.remove(); accCircle = null; }
+      if (phone()) showAtPin(ll, zoom);
+      else { quiet = true; map.setView(ll, zoom, { animate:false }); map.panBy([-Math.round(panelEdge() / 2), 0], { animate:false }); quiet = false; }
+      setPoint(r.lat, r.lng, true);
+    }
+
+    inp.addEventListener('input', () => {
+      stop(); setNote(null); close(); items = [];
+      x.hidden = !inp.value;
+      const q = inp.value.trim().replace(/\s+/g, ' ');
+      if (q.length >= ADDR_MIN && ctx) timer = setTimeout(() => search(q), ADDR_WAIT);
+    });
+    inp.addEventListener('focus', () => { if (items.length && inp.value.trim().replace(/\s+/g, ' ') === asked) open(); });
+    inp.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== inp) close(); }, 120));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { if (!pop.hidden) { e.preventDefault(); close(); } return; }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!pop.hidden) choose(Math.max(0, act));
+        return;
+      }
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !items.length) return;
+      e.preventDefault();
+      if (pop.hidden) open();
+      const n = items.length;
+      setAct(e.key === 'ArrowDown' ? (act + 1) % n : (act <= 0 ? n : act) - 1);
+    });
+    x.addEventListener('click', () => { clear(); inp.focus(); });
+
+    return { close, clear, relang() { if (noteKey) setNote(noteKey); if (!pop.hidden) open(); } };
+  })();
 
   // SUB-10: nearby active public reports of the same category (find_nearby_reports, 50 m)
   let nearbyT = null, nearbySeq = 0;
@@ -650,7 +791,7 @@
     st = { step:1, cat:null, sub:null, lat:null, lng:null, confirmed:false, title:'', desc:'', key:uuid(), keyAt:Date.now() };
     photos = []; uploaded = { sig:null, paths:[] }; lastAcc = null; renderPhotos(); titleEl.value = ''; descEl.value = '';
     [[titleEl, $('#title-count'), TITLE_MIN, TITLE_MAX], [descEl, $('#desc-count'), DESC_MIN, DESC_MAX]].forEach(a => counter(...a));
-    $('#confirm').checked = false; $('#dups').hidden = true; $('#pin-tip').classList.remove('gone');
+    $('#confirm').checked = false; $('#dups').hidden = true; $('#pin-tip').classList.remove('gone'); addr.clear();
     if (marker) { marker.remove(); marker = null; } if (accCircle) { accCircle.remove(); accCircle = null; }
     if (map) { quiet = true; map.setView(CENTER, 15, { animate:false }); quiet = false; }
     renderCats(); renderSubs(); renderCoords(); save(); go(1);
@@ -673,7 +814,7 @@
     $$('.alert.show').forEach(el => el._k && ($('.alert-text', el).textContent = msg(el._k, el._a)));
     $$('.field.invalid').forEach(f => f._k && fieldErr(f, f._k, f._a));
     if (st.step === 4) renderSummary();
-    captcha.relang();
+    captcha.relang(); addr.relang();
     if (!$('#gps').disabled) $('#gps').setAttribute('aria-label', CS.t('gps'));
   });
 

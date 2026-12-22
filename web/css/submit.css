@@ -1,8 +1,9 @@
 /* CallSliven — submit a report, in the glass style (loads after base.css).
    Computer: the steps on the left, the current step in a glass card, a blurred map behind.
-   Step 2: the real map fills the screen and the form sits in a panel on the left.
+   Step 2: the real map fills the screen and the form sits in a panel on the left (with the address search in it).
    Phone (≤ 860 px): progress at the top, one card, the buttons fixed at the bottom;
-   on step 2 the marker stays in the middle, the map moves under it, the form is a sheet at the bottom.
+   on step 2 the marker stays in the middle, the map moves under it, the form is a sheet at the bottom
+   and the address search is at the top, under the progress.
    Self-contained: it does not need profile.css. */
 
 .page-submit{--sx-red:#FF9C93;--sx-line:rgba(255,255,255,.08);--sx-field:rgba(255,255,255,.06)}
@@ -155,11 +156,46 @@ body.sx-s2 .sx-grid{display:block}
 .chosen .cat-ico{width:36px;height:36px;border-radius:11px}.chosen .cat-ico svg{width:17px;height:17px}
 .ch-t{flex:1;min-width:0;display:flex;flex-direction:column}
 .ch-t b{font-weight:500;font-size:14px}.ch-t small{font-size:12px;color:var(--g-mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.place{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:15px;background:rgba(166,227,180,.08);box-shadow:inset 0 0 0 1px rgba(166,227,180,.25)}
+
+/* address search: a field with suggestions under it */
+.addr{position:relative;z-index:5}
+.addr-f{position:relative;display:flex;align-items:center;gap:11px;height:50px;padding:0 6px 0 15px;border-radius:14px;background:var(--sx-field);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);
+  transition:box-shadow var(--t-ctrl,200ms), background var(--t-ctrl,200ms)}
+.addr-f:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.addr-f:focus-within{box-shadow:inset 0 0 0 1.5px rgba(166,227,180,.65),0 0 0 4px rgba(166,227,180,.12)}
+.addr-f > svg{width:18px;height:18px;flex:none;color:var(--g-mut)}
+#addr{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;font:inherit;font-size:15px;color:var(--g-ink);text-overflow:ellipsis}
+#addr::placeholder{color:#8E9792;opacity:1}
+.addr-x{width:38px;height:38px;flex:none;display:grid;place-items:center;border:0;border-radius:11px;background:none;color:var(--g-mut);cursor:pointer}
+.addr-x:hover{background:rgba(255,255,255,.08);color:var(--g-ink)}
+.addr-x:focus-visible{outline:2px solid var(--mint);outline-offset:-2px}
+.addr-x svg{width:16px;height:16px}
+/* while it searches the magnifier becomes a turning ring */
+.addr.busy .addr-f > svg{visibility:hidden}
+.addr.busy .addr-f::before{content:"";position:absolute;left:15px;top:16px;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.18);border-top-color:var(--mint);animation:sx-spin .8s linear infinite}
+.addr-pop{position:absolute;left:0;right:0;top:calc(100% + 8px);padding:6px;border-radius:16px;background:#2B302D;border:1px solid var(--glass-line);box-shadow:0 24px 50px -18px rgba(0,0,0,.7);
+  animation:csFadeIn var(--t-micro,150ms) var(--ease-out,ease) both}
+.addr-pop ul{list-style:none;margin:0;padding:0;max-height:min(330px,50vh);overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+.addr-opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 10px;border-radius:12px;line-height:1.3;cursor:pointer}
+.addr-opt.on{background:rgba(255,255,255,.09)}
+.addr-ico{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;background:rgba(255,255,255,.07);color:var(--g-mut)}
+.addr-ico svg{width:16px;height:16px}
+.addr-opt.on .addr-ico{background:rgba(166,227,180,.14);color:var(--mint)}
+.addr-t{min-width:0;display:flex;flex-direction:column}
+.addr-l{font-size:14.5px;overflow-wrap:anywhere}
+.addr-l b{font-weight:500;color:var(--mint)}
+.addr-t small{font-size:12.5px;color:var(--g-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addr-ft{margin:4px 0 0;padding:8px 10px 4px;border-top:1px solid var(--sx-line);font-size:12px;color:var(--g-mut)}
+.addr-note{margin:8px 2px 0;font-size:12.5px;line-height:1.45;color:#E8D9A2}
+/* computer: the list may hang out of a short panel (submit.js adds this only when the panel doesn't have to scroll) */
+.step[data-step="2"].addr-open{overflow:visible}
+.step[data-step="2"].addr-open .step-nav{border-radius:0 0 23px 23px}
+
+#place{display:flex;flex-direction:column;gap:2px;padding:14px 16px;border-radius:15px;background:rgba(166,227,180,.08);box-shadow:inset 0 0 0 1px rgba(166,227,180,.25)}
 .pl-l{font-size:11px;color:var(--g-mut);letter-spacing:.06em;text-transform:uppercase}
 .coords{font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
 .coords.none{font-weight:400;font-size:14px;color:var(--g-mut)}
-.place small{font-size:12.5px;color:var(--g-mut)}
+#place small{font-size:12.5px;color:var(--g-mut)}
 .check{position:relative;display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.4;cursor:pointer}
 .check input{position:absolute;opacity:0;width:1px;height:1px}
 .check .box{width:22px;height:22px;flex:none;border-radius:7px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3);display:grid;place-items:center;transition:background var(--t-ctrl,200ms), box-shadow var(--t-ctrl,200ms)}
@@ -295,7 +331,14 @@ html.sx-lock,html.sx-lock body{overflow:hidden}
   .ch-t{flex-direction:row;gap:6px;align-items:baseline;font-size:12.5px;color:var(--g-mut);overflow:hidden;white-space:nowrap}
   .ch-t b{font-size:12.5px;font-weight:400;color:var(--g-mut)}.ch-t b::after{content:" ·"}
   .ch-t small{font-size:12.5px}
-  .place{padding:0;background:none;box-shadow:none}
+  /* the search is at the top, so the keyboard doesn't cover the suggestions */
+  .addr{position:fixed;z-index:8;top:68px;left:12px;right:12px}
+  .addr-f{border-radius:15px;background:rgba(44,48,46,.94);box-shadow:inset 0 0 0 1px var(--glass-line),0 14px 30px -16px rgba(0,0,0,.5)}
+  .addr-f:focus-within{box-shadow:inset 0 0 0 1.5px rgba(166,227,180,.65),0 14px 30px -16px rgba(0,0,0,.5)}
+  #addr{font-size:16px}                    /* under 16 px iPhones zoom in on the field */
+  .addr-pop ul{max-height:min(264px,42svh)}
+  .addr-note{margin:8px 0 0;padding:10px 14px;border-radius:13px;background:rgba(36,40,38,.94)}
+  #place{padding:0;background:none;box-shadow:none}
   .pl-l{display:none}
   .coords{font-size:17px}
   .map-box .leaflet-control-zoom{display:none}
