@@ -1,5 +1,6 @@
 // handler.ts — търсене по адрес във формата за сигнал (MVP SUB-3, SUB-4).
-// Браузърът праща текста, функцията пита Geoapify (ключът е само тук) и базата за населените места в общината.
+// Първо се търси в собствения списък в базата (037): населени места, квартали, улици, блокове, адреси, известни места.
+// Geoapify се пита само ако там няма точно съвпадение, затова текстът рядко излиза навън (ключът е само тук).
 // Показват се само места в границата на община Сливен. Текстът на търсенето не се записва никъде.
 // Зависимостите се подават отвън, за да се тества без мрежа.
 
@@ -16,12 +17,13 @@ export interface Deps {
 }
 
 export interface Result {
-  kind: "place" | "address";
-  label: string;           // първият ред: улица и номер, обект или име на населено място
-  sub: string | null;      // вторият ред: квартал, населено място (без пощенски код и „България“)
+  kind: "place" | "quarter" | "area" | "street" | "landmark" | "address";
+  label: string;           // първият ред: улица и номер, квартал, обект или име на населено място
+  sub: string | null;      // вторият ред: населено място (без пощенски код и „България“)
   lat: number;
   lng: number;
 }
+interface LocalRow { out_kind: Result["kind"]; out_name: string; out_sub: string | null; out_lat: number; out_lng: number; out_exact: boolean }
 
 export const MAX_RESULTS = 6;
 const BODY_MAX = 1024;
@@ -65,11 +67,6 @@ export function normalizeQuery(raw: unknown): string | null {
   return t.length >= 2 && t.length <= 100 ? t : null;
 }
 
-// За населените места: „с. Кермен“, „село Кермен“, „гр. Сливен“ → „Кермен“, „Сливен“
-export function placeQuery(q: string): string {
-  return q.replace(/^(гр\.?|град|с\.?|село)\s+/i, "").trim();
-}
-
 // Вторият ред от Geoapify: „8800 Сливен, България“ → „Сливен“
 export function cleanSub(s: unknown): string | null {
   if (typeof s !== "string") return null;
@@ -97,7 +94,7 @@ async function logSystem(deps: Deps, level: "warning" | "error", message: string
 }
 
 // Geoapify: до 8 предложения в правоъгълника на общината, по-близките до центъра на Сливен са първи.
-// null = услугата не отговори (тогава остават само населените места).
+// null = услугата не отговори (тогава остава само собственият списък).
 async function geoapify(deps: Deps, key: string, q: string): Promise<Result[] | null> {
   try {
     const url = "https://api.geoapify.com/v1/geocode/autocomplete" +
@@ -149,18 +146,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     if (allow.data === "user_limit") return json(429, { code: "rate_limited" }, cors);
 
-    // Населените места от базата: винаги, без външна услуга
-    const pq = placeQuery(q);
-    const places: Result[] = [];
-    if (pq.length >= 2) {
-      const pl = await deps.admin.rpc("geocode_places", { p_query: pq, p_limit: 3 });
-      if (pl.error) await logSystem(deps, "warning", `geocode_places: ${pl.error.message}`);
-      for (const p of (pl.data ?? []) as { out_name: string; out_lat: number; out_lng: number }[]) {
-        places.push({ kind: "place", label: p.out_name, sub: null, lat: Number(p.out_lat), lng: Number(p.out_lng) });
-      }
-    }
+    // 1) Собственият списък
+    const loc = await deps.admin.rpc("geocode_local", { p_query: q, p_limit: MAX_RESULTS });
+    if (loc.error) await logSystem(deps, "warning", `geocode_local: ${loc.error.message}`);
+    const rows = (loc.data ?? []) as LocalRow[];
+    const local: Result[] = rows.map((r) => ({ kind: r.out_kind, label: r.out_name, sub: r.out_sub, lat: Number(r.out_lat), lng: Number(r.out_lng) }));
+    if (rows.some((r) => r.out_exact)) return json(200, { results: local.slice(0, MAX_RESULTS), degraded: false }, cors);
 
-    // Адресите от Geoapify: ако има ключ и не е минат дневният лимит
+    // 2) Geoapify: само без точно съвпадение, ако има ключ и не е минат дневният лимит
     const key = deps.env("GEOAPIFY_API_KEY");
     let degraded = !key || allow.data === "daily_limit";
     let addresses: Result[] = [];
@@ -178,12 +171,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
     }
 
-    // Населените места първи, после адресите; без повторения
+    // Близките от списъка първи, после тези от Geoapify; без повторения
     const seen = new Set<string>();
     const results: Result[] = [];
-    for (const r of [...places, ...addresses]) {
+    for (const r of [...local, ...addresses]) {
       const k = `${r.label}|${r.sub ?? ""}`.toLocaleLowerCase("bg");
-      const sameAsPlace = r.kind === "address" && !r.sub && places.some((p) => p.label.toLocaleLowerCase("bg") === r.label.toLocaleLowerCase("bg"));
+      const sameAsPlace = r.kind === "address" && !r.sub && local.some((p) => p.kind === "place" && p.label.toLocaleLowerCase("bg") === r.label.toLocaleLowerCase("bg"));
       if (seen.has(k) || sameAsPlace) continue;
       seen.add(k);
       results.push(r);

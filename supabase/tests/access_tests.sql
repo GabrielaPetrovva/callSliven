@@ -305,7 +305,7 @@ begin
                             'outbox_get_payload', 'outbox_mark_result', 'log_security_event', 'log_system_event',
                             'health_check', 'write_audit', 'purge_audit_log', 'run_scheduled_job',
                             'dispatch_get_photos', 'ip_recent_report_count', 'retention_photos_due', 'retention_photos_removed',
-                            'geocode_allow', 'geocode_places', 'geocode_inside', 'text_key', 'report_same_text')
+                            'geocode_allow', 'geocode_places', 'geocode_inside', 'geocode_local', 'place_key', 'text_key', 'report_same_text')
           and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))$q$, 0);
 
   -- ===== Резултат и връщане назад =====

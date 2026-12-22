@@ -16,10 +16,10 @@
 web/                     сайтът: HTML, CSS, JS без фреймуърк (виж web/README.md)
 firebase.json            Firebase Hosting: публикува web/ със CSP и защитните заглавки
 supabase/
-  migrations/            001–036: схема, RLS, функции, планирани задачи (пускат се по ред)
+  migrations/            001–037: схема, RLS, функции, планирани задачи (пускат се по ред)
   functions/
     submit-report/       подаване на сигнал: Turnstile, лимити, снимки без EXIF, адрес и населено място, пречистване на текста
-    geocode-search/      търсене по адрес във формата: Geoapify + населените места, само в общината, с лимит (033)
+    geocode-search/      търсене по адрес във формата: собствен списък (037), после Geoapify; само в общината, с лимит (033)
     check-signup-email/  приема ли поща домейнът на имейла (MX) и не е ли временна поща, преди Supabase Auth да създаде профил (AUTH-5)
     send-emails/         опашките с писма към институции и граждани (pg_cron всяка минута)
     resend-webhook/      статус на доставката от Resend (подписът се проверява)
@@ -31,6 +31,7 @@ e2e/                     Playwright тест на основния сценар�
 tools/
   dev-submit.html        ръчен тест на submit-report
   geocoder-test.html     какъв адрес и населено място записва submit-report за дадена точка (без да създава сигнал)
+  places-builder.html    взема от OpenStreetMap кварталите, улиците, блоковете и известните места за списъка в 037
   update-disposable.mjs  обновява списъка с домейни за временна поща (после deploy на check-signup-email)
   backup/                шифрован експорт и възстановяване на базата (SEC-9)
 .github/workflows/

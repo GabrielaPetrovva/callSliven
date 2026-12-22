@@ -2,7 +2,7 @@ import nodeAssert from "node:assert/strict";
 
 const assert = (v: unknown, msg?: string) => nodeAssert.ok(v, msg);
 const assertEquals = (a: unknown, b: unknown, msg?: string) => nodeAssert.deepStrictEqual(a, b, msg);
-import { cleanSub, fromGeoapify, handle, MAX_RESULTS, normalizeQuery, placeQuery } from "./handler.ts";
+import { cleanSub, fromGeoapify, handle, MAX_RESULTS, normalizeQuery } from "./handler.ts";
 
 const USER = "a1000000-0000-4000-8000-000000000001";
 
@@ -14,13 +14,14 @@ const GEO = [
   { result_type: "county", address_line1: "Сливен", address_line2: "България", lat: 42.68, lon: 26.32 },                      // твърде общо
 ];
 
+interface Local { out_kind: string; out_name: string; out_sub: string | null; out_lat: number; out_lng: number; out_exact: boolean }
 interface Calls { rpc: { name: string; args: Record<string, unknown> }[]; fetchUrls: string[] }
 
 function setup(opts: {
   user?: string | null;
   allow?: string;
   allowError?: boolean;
-  places?: { out_name: string; out_kind: string; out_lat: number; out_lng: number }[];
+  local?: Local[] | "error";
   geo?: unknown[] | "down" | "http500";
   inside?: boolean[] | "error";
   env?: Record<string, string | undefined>;
@@ -45,7 +46,10 @@ function setup(opts: {
           if (opts.allowError) return Promise.resolve({ data: null, error: { message: "db down" } });
           return Promise.resolve({ data: opts.allow ?? "ok", error: null });
         }
-        if (name === "geocode_places") return Promise.resolve({ data: opts.places ?? [], error: null });
+        if (name === "geocode_local") {
+          if (opts.local === "error") return Promise.resolve({ data: null, error: { message: "no function" } });
+          return Promise.resolve({ data: opts.local ?? [], error: null });
+        }
         if (name === "geocode_inside") {
           if (opts.inside === "error") return Promise.resolve({ data: null, error: { message: "boom" } });
           const lats = args.p_lats as number[];
@@ -67,9 +71,27 @@ function req(body: unknown, headers: Record<string, string> = {}, method = "POST
   });
 }
 
-const KERMEN = { out_name: "Кермен", out_kind: "town", out_lat: 42.5056, out_lng: 26.2561 };
+const QUARTER: Local = { out_kind: "quarter", out_name: "Сини камъни", out_sub: "Сливен", out_lat: 42.6873, out_lng: 26.3448, out_exact: true };
+const KERMEN: Local = { out_kind: "place", out_name: "Кермен", out_sub: null, out_lat: 42.5056, out_lng: 26.2561, out_exact: false };
 
-Deno.test("адреси от Geoapify: само в общината, без пощенски код и „България“, без твърде общите", async () => {
+Deno.test("точно съвпадение в списъка: само то, без заявка навън", async () => {
+  const { deps, calls } = setup({ local: [QUARTER] });
+  const res = await handle(req({ q: " Сини  камъни " }), deps);
+  assertEquals(res.status, 200);
+  assertEquals(await res.json(), { results: [{ kind: "quarter", label: "Сини камъни", sub: "Сливен", lat: 42.6873, lng: 26.3448 }], degraded: false });
+  assertEquals(calls.rpc.find((c) => c.name === "geocode_local")!.args, { p_query: "Сини камъни", p_limit: MAX_RESULTS });
+  assertEquals(calls.fetchUrls.length, 0);
+});
+
+Deno.test("точно съвпадение работи и без ключ, и след дневния лимит", async () => {
+  for (const o of [{ env: { GEOAPIFY_API_KEY: undefined } }, { allow: "daily_limit" }]) {
+    const { deps } = setup({ local: [QUARTER], ...o });
+    const body = await (await handle(req({ q: "Сини камъни" }), deps)).json();
+    assertEquals([body.results.length, body.degraded], [1, false]);
+  }
+});
+
+Deno.test("няма го в списъка: адреси от Geoapify, само в общината, без пощенски код и твърде общите", async () => {
   const { deps, calls } = setup();
   const res = await handle(req({ q: "Хаджи Димитър 15" }), deps);
   assertEquals(res.status, 200);
@@ -86,20 +108,19 @@ Deno.test("адреси от Geoapify: само в общината, без по
   assertEquals(calls.rpc.find((c) => c.name === "geocode_allow")!.args, { p_user_id: USER });
 });
 
-Deno.test("населено място: първо е то, а същото име от Geoapify не се повтаря", async () => {
-  const { deps, calls } = setup({
-    places: [KERMEN],
+Deno.test("близко съвпадение: първо е то, после Geoapify, без повторения", async () => {
+  const { deps } = setup({
+    local: [KERMEN],
     geo: [{ result_type: "city", address_line1: "Кермен", address_line2: "България", lat: 42.5057, lon: 26.2562 }, GEO[1]],
   });
-  const body = await (await handle(req({ q: "с. Кермен" }), deps)).json();
+  const body = await (await handle(req({ q: "Кремен" }), deps)).json();
   assertEquals(body.results.map((r: { kind: string; label: string }) => `${r.kind}:${r.label}`), ["place:Кермен", "address:ул. Хаджи Димитър"]);
-  assertEquals(calls.rpc.find((c) => c.name === "geocode_places")!.args, { p_query: "Кермен", p_limit: 3 });
 });
 
-Deno.test("Geoapify не работи или върна грешка: остават населените места, degraded", async () => {
+Deno.test("Geoapify не работи или върна грешка: остава близкото от списъка, degraded", async () => {
   for (const geo of ["down", "http500"] as const) {
-    const { deps, calls } = setup({ places: [KERMEN], geo });
-    const res = await handle(req({ q: "Кермен" }), deps);
+    const { deps, calls } = setup({ local: [KERMEN], geo });
+    const res = await handle(req({ q: "Кремен" }), deps);
     assertEquals(res.status, 200, geo);
     const body = await res.json();
     assertEquals(body.degraded, true);
@@ -108,13 +129,20 @@ Deno.test("Geoapify не работи или върна грешка: остав
   }
 });
 
-Deno.test("без ключ за Geoapify и при дневния лимит: само населените места, без заявка навън", async () => {
+Deno.test("без ключ за Geoapify и при дневния лимит: без заявка навън", async () => {
   for (const o of [{ env: { GEOAPIFY_API_KEY: undefined } }, { allow: "daily_limit" }]) {
-    const { deps, calls } = setup({ places: [KERMEN], ...o });
-    const body = await (await handle(req({ q: "Кермен" }), deps)).json();
+    const { deps, calls } = setup({ local: [KERMEN], ...o });
+    const body = await (await handle(req({ q: "Кремен" }), deps)).json();
     assertEquals(body, { results: [{ kind: "place", label: "Кермен", sub: null, lat: 42.5056, lng: 26.2561 }], degraded: true });
     assertEquals(calls.fetchUrls.length, 0);
   }
+});
+
+Deno.test("списъкът даде грешка: записва се и остава Geoapify", async () => {
+  const { deps, calls } = setup({ local: "error" });
+  const body = await (await handle(req({ q: "Хаджи Димитър" }), deps)).json();
+  assertEquals(body.results.length, 2);
+  assert(calls.rpc.some((c) => c.name === "log_system_event" && String(c.args.p_message).startsWith("geocode_local")));
 });
 
 Deno.test("проверката за границата не мина: адресите не се показват", async () => {
@@ -178,14 +206,10 @@ Deno.test("текстът на търсенето не стига до журн�
   assert(!JSON.stringify(logs).includes("Тайна"));
 });
 
-Deno.test("normalizeQuery, placeQuery, cleanSub, fromGeoapify", () => {
+Deno.test("normalizeQuery, cleanSub, fromGeoapify", () => {
   assertEquals(normalizeQuery("  Хаджи\u200b   Димитър\n 15 "), "Хаджи Димитър 15");
   assertEquals(normalizeQuery("а"), null);
   assertEquals(normalizeQuery(null), null);
-  assertEquals(placeQuery("с. Кермен"), "Кермен");
-  assertEquals(placeQuery("село Камен"), "Камен");
-  assertEquals(placeQuery("гр.Сливен"), "гр.Сливен");          // без интервал не е представка
-  assertEquals(placeQuery("Сливен"), "Сливен");
   assertEquals(cleanSub("8800 Сливен, България"), "Сливен");
   assertEquals(cleanSub("кв. Клуцохор, 8800 Сливен, Bulgaria"), "кв. Клуцохор, Сливен");
   assertEquals(cleanSub("България"), null);

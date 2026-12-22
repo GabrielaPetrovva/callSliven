@@ -36,9 +36,9 @@
       n112t:'Има ли опасност за хора в момента?', n112d:'Звънни на 112. Сигналът тук не стига веднага до спешните служби.',
       n112s:'<b>Опасност за хора?</b> Звънни на <a href="tel:112">112</a>. Сигналът тук не стига веднага до спешните служби.',
       mapHint:'Потърси адрес или кликни на картата. После премести маркера точно на мястото.', pinHint:'Премести картата под маркера', mapAria:'Карта',
-      addrLabel:'Търсене на адрес', addrPh:'Търси улица, място или село', addrClear:'Изчисти търсенето', addrList:'Предложения', addrOnly:'Само места в община Сливен',
-      addrPlace:'населено място', addrFound:n => n === 1 ? '1 предложение' : `${n} предложения`,
-      addrNone:'Няма такова място в община Сливен. Сложи маркера на картата.', addrPart:'Улиците не се търсят в момента, само населените места. Сложи маркера на картата.',
+      addrLabel:'Търсене на адрес', addrPh:'Търси улица, квартал, блок или село', addrClear:'Изчисти търсенето', addrList:'Предложения', addrOnly:'Само места в община Сливен',
+      addrPlace:'населено място', addrQuarter:'квартал', addrArea:'местност', addrFound:n => n === 1 ? '1 предложение' : `${n} предложения`,
+      addrNone:'Не намерихме такова място в община Сливен. Сложи маркера на картата.',
       addrLimit:'Твърде много търсения за кратко време. Сложи маркера на картата или опитай след малко.', addrOff:'Търсенето не работи в момента. Сложи маркера на картата.',
       gps:'Моето местоположение', gpsBusy:'Търся…', placeT:'Избрано място', placeNone:'Още не е избрано',
       accuracy:m => `точност ±${m} м`, hideNote:'За тази категория публично се показват само улицата или кварталът, не точното място.',
@@ -89,9 +89,9 @@
       n112t:'Is anyone in danger right now?', n112d:"Call 112. A report here doesn't reach the emergency services straight away.",
       n112s:"<b>Anyone in danger?</b> Call <a href=\"tel:112\">112</a>. A report here doesn't reach the emergency services straight away.",
       mapHint:'Search for an address or click on the map. Then move the marker to the exact place.', pinHint:'Move the map under the marker', mapAria:'Map',
-      addrLabel:'Address search', addrPh:'Search a street, place or village', addrClear:'Clear the search', addrList:'Suggestions', addrOnly:'Only places in Sliven Municipality',
-      addrPlace:'town or village', addrFound:n => n === 1 ? '1 suggestion' : `${n} suggestions`,
-      addrNone:'There is no such place in Sliven Municipality. Put the marker on the map.', addrPart:'Streets cannot be searched right now, only towns and villages. Put the marker on the map.',
+      addrLabel:'Address search', addrPh:'Search a street, quarter, block or village', addrClear:'Clear the search', addrList:'Suggestions', addrOnly:'Only places in Sliven Municipality',
+      addrPlace:'town or village', addrQuarter:'quarter', addrArea:'area', addrFound:n => n === 1 ? '1 suggestion' : `${n} suggestions`,
+      addrNone:"We didn't find such a place in Sliven Municipality. Put the marker on the map.",
       addrLimit:'Too many searches in a short time. Put the marker on the map or try again in a while.', addrOff:"The search isn't working right now. Put the marker on the map.",
       gps:'My location', gpsBusy:'Locating…', placeT:'Chosen place', placeNone:'Not chosen yet',
       accuracy:m => `accuracy ±${m} m`, hideNote:'For this category only the street or neighbourhood is shown publicly, not the exact place.',
@@ -438,6 +438,7 @@
     const wrap = $('#addr-box'), inp = $('#addr'), pop = $('#addr-pop'), list = $('#addr-list'), note = $('#addr-note'), x = $('#addr-x');
     const card = wrap.closest('.step');
     const PLACE = '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>', ADDRESS = '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>';
+    const TYPES = { place:'addrPlace', quarter:'addrQuarter', area:'addrArea' }, ZOOM = { place:15, quarter:16, area:15 };
     let items = [], act = -1, timer = null, seq = 0, ctrl = null, noteKey = null, asked = '';
 
     function setNote(key) { noteKey = key; note.textContent = key ? CS.t(key) : ''; note.hidden = !key; }
@@ -468,7 +469,7 @@
         li.id = 'addr-o' + i; li.className = 'addr-opt ' + (r.kind === 'place' ? 'place' : 'address'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false');
         li.innerHTML = `<span class="addr-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${r.kind === 'place' ? PLACE : ADDRESS}</svg></span><span class="addr-t"><span class="addr-l"></span><small></small></span>`;
         mark($('.addr-l', li), r.label);
-        const s = $('small', li); s.textContent = r.sub || (r.kind === 'place' ? CS.t('addrPlace') : ''); s.hidden = !s.textContent;
+        const s = $('small', li); s.textContent = [TYPES[r.kind] && CS.t(TYPES[r.kind]), r.sub].filter(Boolean).join(' · '); s.hidden = !s.textContent;
         li.addEventListener('mousedown', e => e.preventDefault());           // keep the focus in the field until the click
         li.addEventListener('mousemove', () => { if (act !== i) setAct(i); });
         li.addEventListener('click', () => choose(i));
@@ -501,7 +502,7 @@
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           found = (Array.isArray(body.results) ? body.results : []).filter(r => r && r.label && Number.isFinite(r.lat) && Number.isFinite(r.lng));
-          key = body.degraded ? 'addrPart' : found.length ? null : 'addrNone';
+          key = found.length ? null : 'addrNone';
         } else {
           console.warn('[CallSliven] geocode-search:', res.status, body);
           key = res.status === 429 ? 'addrLimit' : 'addrOff';
@@ -523,7 +524,7 @@
       stop(); setNote(null); close();
       inp.value = r.label; x.hidden = false;
       if (phone()) inp.blur();                                  // hides the keyboard
-      const ll = [r.lat, r.lng], zoom = r.kind === 'place' ? 15 : 17;
+      const ll = [r.lat, r.lng], zoom = ZOOM[r.kind] || 17;
       if (accCircle) { accCircle.remove(); accCircle = null; }
       if (phone()) showAtPin(ll, zoom);
       else { quiet = true; map.setView(ll, zoom, { animate:false }); map.panBy([-Math.round(panelEdge() / 2), 0], { animate:false }); quiet = false; }
