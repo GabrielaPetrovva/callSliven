@@ -162,6 +162,13 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
 }
 @media (min-width:861px){ #filters .dd:last-child .dd-menu{left:auto;right:0} }      /* the last filter opens to the left, not off the screen */
 @media (min-width:861px) and (max-width:1000px){ #filters .dd:nth-last-child(2) .dd-menu{left:auto;right:0} }      /* here the last one is on a second row */
+/* "the staff session ends at …": over everything, also over an open report on a phone */
+.a-session{position:fixed;z-index:90;top:16px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:14px;padding:10px 12px 10px 18px;border-radius:16px;
+  background:#4A4023;color:#F5D896;font-size:14px;line-height:1.4;box-shadow:0 18px 40px -16px rgba(0,0,0,.6)}
+.a-session .btn{flex:none;background:rgba(245,216,150,.16);color:#F5D896}
+.a-session-x{flex:none;width:36px;height:36px;margin-left:-8px;border:0;border-radius:11px;background:none;color:inherit;font-size:22px;line-height:1;cursor:pointer}
+.a-session-x:hover{background:rgba(245,216,150,.12)}
+@media (max-width:600px){ .a-session{width:calc(100vw - 24px);gap:10px;padding:10px 8px 10px 14px;font-size:13px} .a-session span{flex:1} }
 /* phones: the four tabs in one row, an icon above the name */
 @media (max-width:860px){
   .a-tabs{gap:4px;padding:4px;border-radius:17px;background:#CFD4CF;margin-bottom:10px}

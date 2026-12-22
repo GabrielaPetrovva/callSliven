@@ -62,7 +62,7 @@
       eCaptcha:'Потвърди, че не си робот.', eCaptchaServer:'Сървърът не прие проверката срещу ботове. Изчакай отметката и опитай отново.', eCaptchaErr:c => `Проверката срещу ботове даде грешка ${c}.`, eCaptchaLoad:'Проверката срещу ботове не се зареди. Изключи блокера на реклами или презареди страницата.',
       eNetwork:'Няма връзка със сървъра. Провери интернета си и опитай отново.', eGeneric:'Нещо се обърка. Опитай отново.',
       eEmailSend:'Не успяхме да изпратим писмото с кода. Опитай отново след малко.', eServer:'Сървърът върна грешка. Опитай отново след малко.',
-      iCodeSent:'Изпратихме нов код.',
+      iCodeSent:'Изпратихме нов код.', iStaffEnded:'Служебната сесия важи 8 часа и изтече. Влез отново.',
       st_new:'Нов', st_sent:'Изпратен', st_in_progress:'В обработка', st_resolved:'Решен', st_closed:'Затворен', showPw:'Покажи паролата', hidePw:'Скрий паролата', docTitle:'Вход'
     },
     en: {
@@ -103,7 +103,7 @@
       eCaptcha:"Confirm that you're not a robot.", eCaptchaServer:'The server did not accept the anti-bot check. Wait for the tick and try again.', eCaptchaErr:c => `The anti-bot check returned error ${c}.`, eCaptchaLoad:'The anti-bot check did not load. Turn off your ad blocker or reload the page.',
       eNetwork:'No connection to the server. Check your internet and try again.', eGeneric:'Something went wrong. Try again.',
       eEmailSend:"We couldn't send the email with the code. Try again in a little while.", eServer:'The server returned an error. Try again in a little while.',
-      iCodeSent:'We sent a new code.',
+      iCodeSent:'We sent a new code.', iStaffEnded:'The staff session lasts 8 hours and has ended. Log in again.',
       st_new:'New', st_sent:'Sent', st_in_progress:'In progress', st_resolved:'Resolved', st_closed:'Closed', showPw:'Show password', hidePw:'Hide password', docTitle:'Log in'
     }
   };
@@ -715,6 +715,7 @@
   applyLang(lang);
   const start = location.hash.replace('#', '');
   show(['login','register','forgot'].includes(start) ? start : 'login', false);
+  if (params.get('ended') === '1') showAlert(loginAlert, 'iStaffEnded', { type:'info' });      // sent here by the admin panel (ADM-1)
   // already logged in (e.g. came back to this page): finish the second factor or go on
   sb.auth.getSession().then(({ data }) => { if (data && data.session) routeAfterLogin(); }).catch(() => {});
 })();

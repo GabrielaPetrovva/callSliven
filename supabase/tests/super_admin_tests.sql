@@ -20,7 +20,10 @@ returns void language plpgsql as $$
 begin
   execute 'reset role';
   perform set_config('request.jwt.claims',
-    json_build_object('sub', uid, 'role', r, 'aal', aal)::text, true);
+    json_build_object('sub', uid, 'role', r, 'aal', aal,
+      -- кога е въведен кодът от телефона: служебната сесия важи 8 часа (036)
+      'amr', case when aal = 'aal2' then json_build_array(json_build_object(
+               'method', 'totp', 'timestamp', floor(extract(epoch from now()))::bigint)) end)::text, true);
   perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), true);
   if r <> 'postgres' then
     execute format('set local role %I', r);

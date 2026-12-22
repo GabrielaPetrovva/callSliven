@@ -71,7 +71,8 @@
       e_invalid_institution:'Тази институция не е активна.', e_invalid_main_report:'Няма такъв публичен основен сигнал (или той самият е дубликат).',
       e_already_linked:'Сигналът вече е свързан или към него има свързани сигнали.', e_not_in_review:'Сигналът вече не чака преглед.',
       e_needs_review:'Първо одобри сигнала.', e_invalid_days:'Избери от 0 до 7 дни.', e_invalid_target:'Може да се ограничи само гражданин.',
-      e_not_staff:'Сесията без втори фактор е изтекла. Влез отново.', e_report_not_found:'Сигналът не е намерен.', eAction:'Действието не мина. Опитай отново.',
+      e_not_staff:'Служебната сесия изтече. Влез отново.',
+      sessEnds:t => `Служебната сесия изтича в ${t}. Довърши започнатото и влез отново.`, sessLogin:'Влез отново', sessHide:'Скрий съобщението', e_report_not_found:'Сигналът не е намерен.', eAction:'Действието не мина. Опитай отново.',
       // ── part 3: sending to institutions ──
       aSend:'Изпрати към институцията', aResend:'Изпрати отново', aForward:'Отбележи като препратено',
       fSendX:'Писмото съдържа номера, категорията, заглавието, пречистения текст, точното място и линкове към снимките (важат 7 дни). Името и контактите на подателя не се изпращат.',
@@ -404,7 +405,11 @@
       sb.rpc('admin_attention_counts'),
       noInstitution(sb.from('reports').select('id, report_admin!inner(institution_id)', { count:'exact', head:true }))
     ]);
-    if (error) { console.warn('[CallSliven] admin_attention_counts:', error); return; }
+    if (error) {
+      console.warn('[CallSliven] admin_attention_counts:', error);
+      if (error.code === '42501') checkSession();          // no access any more: the staff session may be over
+      return;
+    }
     if (noInst.error) console.warn('[CallSliven] reports without an institution:', noInst.error);
     counts = { ...(Array.isArray(data) ? data[0] : data), out_no_institution:noInst.error ? null : noInst.count || 0 };
     renderTiles();
@@ -934,6 +939,49 @@
     b.disabled = false;
   });
 
+  /* ═════════ The staff session: 8 hours from the code on the phone (ADM-1) ═════════
+     The limit is in the database (staff_session_left, migration 036): after it is_staff() is false and nothing opens.
+     The page only warns 10 minutes earlier, and at the end logs out, so no report stays on an unattended screen. */
+  const SESSION_WARN = 10 * 60e3;
+  let sessionEnds = 0, sessionOver = false, sessionNoted = false;
+  async function endSession(expired) {
+    if (sessionOver) return;
+    sessionOver = true;
+    $('#panel').hidden = true;
+    try {
+      const { error } = await sb.auth.signOut({ scope:'local' });       // this browser only
+      if (error) throw error;
+    } catch (e) {
+      // no answer from the server: forget the session here, or the log-in page would send the person straight back
+      try { Object.keys(localStorage).filter(k => /^sb-.+-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (x) {}
+    }
+    location.href = 'auth.html?next=admin.html' + (expired ? '&ended=1' : '') + '#login';      // ended=1: the log-in page says why
+  }
+  // true = the panel can stay open. No answer (no connection) is not a reason to log out: without the database nothing opens anyway.
+  async function checkSession() {
+    const { data, error } = await sb.rpc('staff_session_left');
+    if (error) { console.warn('[CallSliven] staff_session_left (migration 036 applied?):', error); return true; }
+    if (!data) { endSession(true); return false; }
+    sessionEnds = Date.now() + data * 1000;
+    sessionTick();
+    return true;
+  }
+  function sessionTick() {
+    if (!sessionEnds || sessionOver) return;
+    const left = sessionEnds - Date.now();
+    if (left <= 0) { sessionEnds = 0; checkSession(); return; }           // the database decides, not the clock of this computer
+    if (left > SESSION_WARN || sessionNoted) return;
+    sessionNoted = true;
+    const box = el('div', 'a-session'); box.id = 'session-note'; box.setAttribute('role', 'status');
+    const b = el('button', 'btn btn-sm btn-ghost', CS.t('sessLogin')); b.type = 'button';
+    b.addEventListener('click', () => endSession(false));
+    box.append(el('span', null, tr('sessEnds', new Date(sessionEnds).toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' }))), b);
+    const x = el('button', 'a-session-x', '×'); x.type = 'button'; x.setAttribute('aria-label', CS.t('sessHide'));
+    x.addEventListener('click', () => box.remove());
+    box.append(x);
+    document.body.append(box);
+  }
+
   /* ═════════ Start: only staff with a second factor (ADM-1) ═════════ */
   CS.start();
   document.title = CS.t('docTitle') + ' · CallSliven';
@@ -948,6 +996,9 @@
       return;
     }
     sb = ctx.sb;
+    if (!await checkSession()) return;
+    setInterval(sessionTick, 15000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) sessionTick(); });     // after the computer was asleep
     if (role === 'super_admin' && window.CS_SUPER) {
       SUPER = window.CS_SUPER;
       document.body.classList.add('has-tabs');

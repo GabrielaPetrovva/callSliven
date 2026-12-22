@@ -17,12 +17,15 @@ grant all on t16 to public;
 grant all on sequence t16_n_seq to public;
 
 -- Превключва ролята като Supabase при заявка от интернет.
-create function pg_temp.t16_as(r text, uid uuid default null, aal text default 'aal1')
+-- code_age: преди колко време е въведен кодът от телефона (само при aal2); служебната сесия важи 8 часа (036)
+create function pg_temp.t16_as(r text, uid uuid default null, aal text default 'aal1', code_age interval default '1 minute')
 returns void language plpgsql as $$
 begin
   execute 'reset role';
   perform set_config('request.jwt.claims',
-    json_build_object('sub', uid, 'role', r, 'aal', aal)::text, true);
+    json_build_object('sub', uid, 'role', r, 'aal', aal,
+      'amr', case when aal = 'aal2' then json_build_array(json_build_object(
+               'method', 'totp', 'timestamp', floor(extract(epoch from now() - code_age))::bigint)) end)::text, true);
   perform set_config('request.jwt.claim.sub', coalesce(uid::text, ''), true);
   if r <> 'postgres' then
     execute format('set local role %I', r);
@@ -144,6 +147,7 @@ begin
   perform pg_temp.t16_expect('посетител', 'не оттегля чужд сигнал', format($q$select public.withdraw_report(%L)$q$, r1), 'deny');
   perform pg_temp.t16_expect('посетител', 'не вика super_admin_get_contact', format($q$select * from public.super_admin_get_contact(%L, 'проверка на достъпа')$q$, ua), 'deny');
   perform pg_temp.t16_expect('посетител', 'не вика is_staff()', 'select public.is_staff()', 'deny');
+  perform pg_temp.t16_expect('посетител', 'не вика staff_session_left() (036)', 'select public.staff_session_left()', 'deny');
   perform pg_temp.t16_expect('посетител', 'публичното търсене работи', 'select * from public.search_public_reports()', 'ok');
   perform pg_temp.t16_expect('посетител', 'публичната карта работи', 'select * from public.public_map_points()', 'ok');
   perform pg_temp.t16_count('посетител', 'вижда публичния сигнал по номер', format('select count(*) from public.get_public_report(%s)', n1), 1);
@@ -210,6 +214,16 @@ begin
   perform pg_temp.t16_count('админ без MFA', 'не вижда report_admin', 'select count(*) from public.report_admin', 0);
   perform pg_temp.t16_count('админ без MFA', 'не вижда чужди report_private', 'select count(*) from public.report_private', 0);
   perform pg_temp.t16_expect('админ без MFA', 'не вижда броячите', 'select * from public.admin_attention_counts()', 'not_staff');
+
+  -- ===== Служебната сесия: 8 часа от кода (036) =====
+  perform pg_temp.t16_as('authenticated', ad, 'aal2', '8 hours 1 minute');
+  perform pg_temp.t16_expect('изтекла сесия', 'администраторът не вижда броячите', 'select * from public.admin_attention_counts()', 'not_staff');
+  perform pg_temp.t16_count('изтекла сесия', 'администраторът не вижда report_admin', 'select count(*) from public.report_admin', 0);
+  perform pg_temp.t16_count('изтекла сесия', 'остават 0 секунди', 'select public.staff_session_left()', 0);
+  perform pg_temp.t16_as('authenticated', sa, 'aal2', '8 hours 1 minute');
+  perform pg_temp.t16_expect('изтекла сесия', 'Super Admin не взима контакт', format($q$select * from public.super_admin_get_contact(%L, 'проверка на достъпа')$q$, ua), 'not_super_admin');
+  perform pg_temp.t16_as('authenticated', ad, 'aal2', '7 hours 59 minutes');
+  perform pg_temp.t16_expect('сесия на 7 ч 59 мин', 'администраторът още работи', 'select * from public.admin_attention_counts()', 'ok');
 
   -- ===== Администратор със MFA (aal2) =====
   perform pg_temp.t16_as('authenticated', ad, 'aal2');
