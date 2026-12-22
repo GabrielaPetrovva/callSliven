@@ -277,11 +277,11 @@ begin
     $q$select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.prosecdef
           and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')$q$, 0);
-  perform pg_temp.t16_count('схема', 'посетителят вика само публичните функции (4 + normalize_email + rls_auto_enable на Supabase)',
+  perform pg_temp.t16_count('схема', 'посетителят вика само публичните функции (5 + normalize_email + rls_auto_enable на Supabase)',
     $q$select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.prorettype <> 'trigger'::regtype
           and has_function_privilege('anon', p.oid, 'execute')
-          and p.proname not in ('search_public_reports', 'public_map_points', 'get_public_report', 'public_settlements',
+          and p.proname not in ('search_public_reports', 'public_map_points', 'get_public_report', 'public_settlements', 'public_stats',
                                 'normalize_email', 'rls_auto_enable')$q$, 0);
   perform pg_temp.t16_count('схема', 'функциите само за service_role не са отворени за потребители',
     $q$select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -290,7 +290,8 @@ begin
                             'dispatch_apply_webhook', 'report_add_photo', 'storage_tmp_stale', 'outbox_claim',
                             'outbox_get_payload', 'outbox_mark_result', 'log_security_event', 'log_system_event',
                             'health_check', 'write_audit', 'purge_audit_log', 'run_scheduled_job',
-                            'dispatch_get_photos', 'ip_recent_report_count', 'retention_photos_due', 'retention_photos_removed')
+                            'dispatch_get_photos', 'ip_recent_report_count', 'retention_photos_due', 'retention_photos_removed',
+                            'geocode_allow', 'geocode_places', 'geocode_inside', 'text_key', 'report_same_text')
           and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))$q$, 0);
 
   -- ===== Резултат и връщане назад =====

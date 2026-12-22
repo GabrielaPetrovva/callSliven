@@ -36,6 +36,7 @@ function setup(opts: {
   uploadFails?: boolean;
   ipCount?: number | null;
   ipError?: boolean;
+  sameText?: boolean;
 } = {}) {
   const calls: Calls = { rpc: [], fetchUrls: [], uploads: [], removed: [] };
   const env: Record<string, string | undefined> = {
@@ -66,6 +67,7 @@ function setup(opts: {
           if (opts.ipError) return Promise.resolve({ data: null, error: { message: "boom" } });
           return Promise.resolve({ data: opts.ipCount ?? 0, error: null });
         }
+        if (name === "report_same_text") return Promise.resolve({ data: opts.sameText ?? false, error: null });
         if (name === "nearest_settlement") {
           if (opts.nearestError) return Promise.resolve({ data: null, error: { message: "boom" } });
           return Promise.resolve({ data: opts.nearest ?? null, error: null });
@@ -454,6 +456,16 @@ Deno.test("лимит по IP: под прага нищо, над първия �
   assertEquals((await c.res.json()).code, "ip_limited");
   assert(!c.calls.rpc.some((x) => x.name === "create_report"));
   assert(c.calls.rpc.some((x) => x.name === "log_security_event" && x.args.p_type === "ip_limited"));
+});
+
+Deno.test("същият текст като друг сигнал (SUB-16): отива за преглед, заедно с другите причини", async () => {
+  const { deps, calls } = setup({ sameText: true, ipCount: 6 });
+  const res = await handle(req(good), deps);
+  assertEquals(res.status, 201);
+  assertEquals((await res.json()).needs_review, true);
+  assertEquals(created(calls).p_suspicious_reasons, ["ip_burst", "same_text"]);
+  // сравнява се оригиналният текст на човека от токена
+  assertEquals(calls.rpc.find((c) => c.name === "report_same_text")!.args, { p_user_id: USER, p_description: good.description });
 });
 
 Deno.test("лимит по IP: прагът се сменя от настройка; грешка в проверката не спира подаването", async () => {

@@ -1,5 +1,6 @@
 // handler.ts — целият ход на подаване на сигнал. Зависимостите се подават отвън, за да се тества без мрежа.
 import { PhotoError, type Processed, processPhoto } from "./photo.ts";
+import { sameTextReason } from "./same_text.ts";
 import {
   addressesFrom,
   buildPublicText,
@@ -269,6 +270,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     // 6) Пречистен текст и причини за преглед
     const pub = buildPublicText(input.title, input.description);
+    const reasons = [
+      ...pub.reasons,
+      ...(ipBurst ? ["ip_burst"] : []),
+      ...(await sameTextReason(deps.admin, userId, input.description, (m) => logSystem(deps, "warning", m))),   // SUB-16, миграция 035
+    ];
 
     // 7) Всичко останало (граница, лимити, права) решава базата в една транзакция
     const { data, error } = await deps.admin.rpc("create_report", {
@@ -284,7 +290,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       p_public_address: publicAddress,
       p_exact_address: exactAddress,
       p_ip_hash: ipHash,
-      p_suspicious_reasons: ipBurst ? [...pub.reasons, "ip_burst"] : pub.reasons,
+      p_suspicious_reasons: reasons,
       p_photo_count: photos.length,
     });
     if (error) {
