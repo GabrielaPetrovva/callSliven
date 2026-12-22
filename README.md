@@ -16,7 +16,7 @@
 web/                     сайтът: HTML, CSS, JS без фреймуърк (виж web/README.md)
 firebase.json            Firebase Hosting: публикува web/ със CSP и защитните заглавки
 supabase/
-  migrations/            001–033: схема, RLS, функции, планирани задачи (пускат се по ред)
+  migrations/            001–034: схема, RLS, функции, планирани задачи (пускат се по ред)
   functions/
     submit-report/       подаване на сигнал: Turnstile, лимити, снимки без EXIF, адрес и населено място, пречистване на текста
     geocode-search/      търсене по адрес във формата: Geoapify + населените места, само в общината, с лимит (033)

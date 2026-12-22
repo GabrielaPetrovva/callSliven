@@ -57,10 +57,12 @@ test('основен сценарий: регистрация → сигнал �
     await page.locator('#addr').pressSequentially('Сливен', { delay: 40 });
     await page.locator('.addr-opt.place', { hasText: 'Сливен' }).click();
     await expect(page.locator('#coords')).toContainText('42.68');
+    await expect(page.locator('#addr')).toHaveValue('Сливен');
     await expect(page.locator('#confirm')).not.toBeChecked();          // мястото пак трябва да се потвърди
-    // после клик на картата, както прави човек, който уточнява мястото
+    // после клик на картата, както прави човек, който уточнява мястото: търсеният адрес вече не важи и полето се чисти
     await page.locator('#map').click();
-    await expect(page.locator('#coords')).not.toBeEmpty();
+    await expect(page.locator('#addr')).toHaveValue('');
+    await expect(page.locator('#coords')).toContainText(/\d+\.\d+, \d+\.\d+/);
     await page.locator('#confirm + .box').click();
     await page.locator('.step[data-step="2"] [data-next]').click();
 
@@ -82,7 +84,7 @@ test('основен сценарий: регистрация → сигнал �
     const head = await page.locator('#done-title').textContent();
     number = Number(/№\s*(\d+)/.exec(head || '')?.[1]);
     expect(number, `номер на сигнала в „${head}“`).toBeGreaterThan(0);
-    await expect(page.locator('#done-text')).toContainText('след проверка');
+    await expect(page.locator('#done-text')).toContainText('след като администратор го прегледа');
     await expect(page.locator('#done-photos')).toBeHidden();      // снимката е приета
   });
 
@@ -109,6 +111,7 @@ test('основен сценарий: регистрация → сигнал �
   await test.step('Администратор: подозрителният сигнал се одобрява (ADM-5, ADM-9)', async () => {
     await ap.goto(`/admin.html#n=${number}`);
     await expect(ap.locator('#d-body')).toBeVisible({ timeout: 20_000 });
+    await expect(ap.locator('#tabs')).toBeHidden();                                // „Акаунти“, „Изпращане“ и „Журнал“ са само за Super Admin
     await expect(ap.locator('.d-pills .a-pill.st-review')).toBeVisible();          // „Чака преглед“
     await expect(ap.locator('.d-box.warn')).toContainText('Телефон или ЕГН');      // защо е подозрителен
     await expect(ap.locator('#d-body')).toContainText(`${citizen.first} ${citizen.last}`);   // админът вижда подателя
@@ -153,18 +156,32 @@ test('основен сценарий: регистрация → сигнал �
     }
   });
 
-  await test.step('Публично: сигналът е „Изпратен“, без телефона (PUB-4, PUB-5)', async () => {
+  await test.step('Публично: сигналът е „Изпратен“, без телефона (PUB-1, PUB-4, PUB-5)', async () => {
     const pub = await browser.newContext();          // посетител без профил
     await useLocalSupabase(pub);
     const vp = await pub.newPage();
-    await vp.goto(`/report.html?number=${number}`);
-    await expect(vp.locator('body')).toContainText(TITLE, { timeout: 20_000 });
-    await expect(vp.locator('body')).toContainText('Изпратен');
+
+    // старият адрес на сигнал (от админ панела и имейлите) води към картата с отворен сигнал
+    await vp.goto(`/report.html?number=${number}`, { waitUntil: 'commit' });
+    await vp.waitForURL(new RegExp(`/index\\.html\\?n=${number}$`), { timeout: 20_000 });
+    const detail = vp.locator('#detail');
+    await expect(detail.locator('#dt-title')).toHaveText(TITLE, { timeout: 20_000 });
+    // точно значката за статус: думата „Изпратен“ я има и в стъпките на страницата
+    await expect(detail.locator('#dt-st')).toHaveText('Изпратен');
+    await expect(detail.locator('#dt-desc')).toContainText('Голяма дупка');
     await expect(vp.locator('body')).not.toContainText('0888');
     await expect(vp.locator('body')).not.toContainText(citizen.last);
-    // „Сигнали“: сигналът е на картата (като точка или в група, PUB-1)
+
+    // началната страница: сигналът е на картата, като точка или в група (PUB-1)
+    await vp.goto('/index.html');
+    await expect(vp.locator('#map .pin-wrap, #map .grp-wrap').first()).toBeVisible({ timeout: 20_000 });
+
+    // „Сигнали“: в списъка е, със същия статус
     await vp.goto('/reports.html');
-    await expect(vp.locator('#map .pin-wrap, #map .cl-wrap').first()).toBeVisible({ timeout: 20_000 });
+    const row = vp.locator('#list .rx-row', { hasText: TITLE });
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    await expect(row).toContainText('Изпратен');
+    await expect(vp.locator('body')).not.toContainText('0888');
     await pub.close();
   });
 

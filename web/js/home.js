@@ -2,7 +2,7 @@
    Real data only, the same functions as reports.html:
      points → public_map_points (category, status, period, search; up to 500 newest)
      detail → get_public_report (one report with its public timeline; report photos and the submitter are never public)
-     stats  → public_stats      (migration 033: total, resolved, average days to resolve)
+     stats  → public_stats      (migration 034: total, resolved, average days to resolve)
    Intro: the map opens on the municipality and flies to the newest report (skipped with prefers-reduced-motion).
    A click on a report opens its detail over the map without reloading; the address becomes index.html?n=418,
    so the link can be shared, and Back / Esc / ✕ close it with the map exactly as it was. */
@@ -466,7 +466,7 @@
     if (e.key === '/' && detail.hidden && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); }
   });
 
-  /* ═════════ Statistics (033) ═════════ */
+  /* ═════════ Statistics (034) ═════════ */
   // the pill top right: the whole municipality, without the filters
   async function loadStats() {
     if (!sb) return;
