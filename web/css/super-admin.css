@@ -21,8 +21,11 @@
 #tab-sending.is-off[aria-selected="true"] small{color:#FFB1A8}
 .a-tab-flag:not([hidden]){display:none}
 
-/* with tabs above, "needs attention" becomes one low strip instead of seven separate tiles */
-.has-tabs .tiles{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:6px;border-radius:18px;background:var(--a-sf);border:1px solid var(--a-ln)}
+/* an administrator has no tabs: eight separate tiles, in one row on a wide screen and two by two on phones */
+@media (min-width:1281px){ .tiles{grid-template-columns:1.3fr repeat(7,minmax(0,1fr))} }
+@media (max-width:860px){ .tile.tile-main{grid-column:auto;min-height:88px} .tile.tile-main .tile-n{font-size:26px} }
+/* with tabs above, "needs attention" becomes one low strip instead of eight separate tiles */
+.has-tabs .tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;padding:6px;border-radius:18px;background:var(--a-sf);border:1px solid var(--a-ln)}
 .has-tabs .tile,.has-tabs .tile.tile-main{grid-template-areas:"n ico" "lab lab";gap:3px;min-height:0;padding:9px 12px;border:0;border-radius:13px;background:none}
 .has-tabs .tile:hover{background:var(--a-in)}
 .has-tabs .tile[aria-selected="true"]{background:rgba(166,227,180,.12);box-shadow:none}
@@ -78,7 +81,7 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
 .sa-u-head > div{display:flex;flex-direction:column;gap:6px;min-width:0}
 .sa-u-head .d-title{margin-top:0}
 .d-box.sa-info{background:rgba(140,190,255,.1);color:#C9DDF7}
-.d-box.sa-warn{background:var(--a-yel-bg);color:#F5D896}
+.d-box.sa-warn,.d-box.warn.noinst{background:var(--a-yel-bg);color:#F5D896}
 .fact.bad dd{color:var(--a-red)}
 .sa-link{margin-top:10px}
 .sa-role-x{min-height:2.6em}
@@ -157,6 +160,8 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
   .a-tabs [role="tab"]{padding:10px 12px;gap:10px}
   .has-tabs .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+@media (min-width:861px){ #filters .dd:last-child .dd-menu{left:auto;right:0} }      /* the last filter opens to the left, not off the screen */
+@media (min-width:861px) and (max-width:1000px){ #filters .dd:nth-last-child(2) .dd-menu{left:auto;right:0} }      /* here the last one is on a second row */
 /* phones: the four tabs in one row, an icon above the name */
 @media (max-width:860px){
   .a-tabs{gap:4px;padding:4px;border-radius:17px;background:#CFD4CF;margin-bottom:10px}
@@ -168,7 +173,7 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
   .a-tab-txt small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
   .a-tab-flag:not([hidden]){display:block;position:absolute;top:7px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:#D93F33}
   #filters .dd:nth-child(odd) .dd-menu{left:auto;right:0}      /* the right column of filters opens to the left, not off the screen */
-  .has-tabs .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  .has-tabs .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px}
   .has-tabs .tile.tile-main{grid-column:auto;min-height:0}
   .has-tabs .tile .tile-n,.has-tabs .tile.tile-main .tile-n{font-size:20px}
   .has-tabs .tile .tile-ico{display:none}

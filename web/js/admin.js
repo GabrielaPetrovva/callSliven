@@ -19,7 +19,8 @@
       deniedT:'Нямаш достъп', deniedX:'Тази страница е само за администраторите на общината.', toHome:'Към началото',
       attTitle:'Изискват внимание',
       tAll:'Всички', tAllTile:'Отворени сигнали', tSuspicious:'Подозрителни', tCritical:'Критични', tFirst:'Просрочена реакция', tResolve:'Просрочено решаване',
-      tFailed:'Неуспешна доставка', tManual:'За ръчно уведомяване',
+      tFailed:'Неуспешна доставка', tManual:'За ръчно уведомяване', tNoInst:'Без институция',
+      noInstT:'Няма определена институция', noInstX:'Избери коя институция отговаря за проблема. Дотогава сигналът не може да се изпрати.', aPickInst:'Избери институция',
       sysErr:n => `Системни грешки за последните 24 ч: ${n}. Super Admin ги вижда в журнала.`, queued:n => `В опашката за изпращане: ${n}.`,
       searchLabel:'Търсене', searchPh:'№ или текст от сигнала',
       fStatus:'Статус', fCat:'Категория', fPrio:'Приоритет', fSort:'Подреждане',
@@ -103,6 +104,7 @@
     clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     flag:'<path d="M5 21V4h11l-1.5 4L16 12H5"/>',
     mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    building:'<path d="M4 21V9l8-5 8 5v12M3 21h18M10 21v-5h4v5M9 12h.01M15 12h.01"/>',
     hand:'<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5A6.5 6.5 0 0 1 4 15.5V12a1.5 1.5 0 0 1 3 0v1"/>',
     list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
     pin:'<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'
@@ -220,6 +222,7 @@
   const VIEWS = [
     { id:'all', key:'tAll', tile:'tAllTile', icon:'list' },
     { id:'suspicious', key:'tSuspicious', icon:'eye', count:'out_suspicious_pending' },
+    { id:'noinst', key:'tNoInst', icon:'building', count:'out_no_institution', tone:'yellow' },
     { id:'critical', key:'tCritical', icon:'alert', count:'out_critical_open', tone:'red' },
     { id:'first', key:'tFirst', icon:'clock', count:'out_first_response_overdue', tone:'yellow' },
     { id:'resolve', key:'tResolve', icon:'flag', count:'out_resolve_overdue', tone:'red' },
@@ -231,7 +234,7 @@
   function renderTiles() {
     const box = $('#tiles'); box.innerHTML = '';
     VIEWS.forEach(v => {
-      const n = v.count ? (counts ? Number(counts[v.count]) : null) : openCount;
+      const n = v.count ? (counts && counts[v.count] != null ? Number(counts[v.count]) : null) : openCount;
       const b = el('button', 'tile' + (v.id === 'all' ? ' tile-main' : '') + (v.tone && n ? ' tone-' + v.tone : '') + (v.count && n === 0 ? ' zero' : ''));
       b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', state.view === v.id);
       b.innerHTML = svg(v.icon, 'tile-ico');
@@ -280,6 +283,9 @@
     return [...new Set((data || []).filter(d => d.status === 'manual').map(d => d.report_id))];
   }
 
+  // ADM-10: open reports that no institution is responsible for (e.g. "Друго"); a duplicate follows its main report
+  const noInstitution = q => q.is('report_admin.institution_id', null).is('duplicate_of', null).eq('needs_review', false).in('status', OPEN);
+
   async function query(offset) {
     const nowIso = new Date().toISOString();
     let q = sb.from('reports').select(
@@ -289,6 +295,7 @@
 
     switch (state.view) {
       case 'suspicious': q = q.eq('needs_review', true).eq('status', 'new'); break;
+      case 'noinst': q = noInstitution(q); break;
       case 'critical': q = q.eq('report_admin.priority', 'critical').eq('needs_review', false).in('status', OPEN); break;
       case 'first': q = q.eq('status', 'new').eq('needs_review', false).lt('report_admin.first_response_due', nowIso); break;
       case 'resolve': q = q.in('status', OPEN).eq('needs_review', false).lt('report_admin.resolve_due', nowIso); break;
@@ -393,9 +400,13 @@
 
   /* ═════════ Counters ═════════ */
   async function loadCounts() {
-    const { data, error } = await sb.rpc('admin_attention_counts');
+    const [{ data, error }, noInst] = await Promise.all([
+      sb.rpc('admin_attention_counts'),
+      noInstitution(sb.from('reports').select('id, report_admin!inner(institution_id)', { count:'exact', head:true }))
+    ]);
     if (error) { console.warn('[CallSliven] admin_attention_counts:', error); return; }
-    counts = Array.isArray(data) ? data[0] : data;
+    if (noInst.error) console.warn('[CallSliven] reports without an institution:', noInst.error);
+    counts = { ...(Array.isArray(data) ? data[0] : data), out_no_institution:noInst.error ? null : noInst.count || 0 };
     renderTiles();
     // the "delivery failed" badge in the list, in every view
     if (Number(counts && counts.out_failed_dispatches) > 0) {
@@ -514,6 +525,13 @@
       const box = el('div', 'd-box bad');
       box.append(el('b', null, CS.t('rejectT')), el('span', null, tr('rj_' + p.reject_reason)));
       if (p.reject_note) box.append(el('p', null, p.reject_note));
+      body.append(box);
+    }
+
+    // ADM-10: nobody is responsible yet; the first button in the dock chooses an institution
+    if (!a.institution_id && !r.duplicate_of && OPEN.includes(r.status)) {
+      const box = el('div', 'd-box warn noinst');
+      box.append(el('b', null, CS.t('noInstT')), el('span', null, CS.t('noInstX')));
       body.append(box);
     }
 
@@ -680,11 +698,14 @@
     const list = [];
     // part 3: the first send, then "send again" (up to 5 attempts in all)
     const ds = detail.dispatches, attempts = ds.length ? Math.max(...ds.map(d => d.attempt)) : 0;
-    if (!r.needs_review && OPEN.includes(r.status) && attempts < 5) list.push(attempts ? 'resend' : 'send');
+    // without an institution there is nobody to send to: choosing one comes first (ADM-10)
+    const pick = !a.institution_id && !r.duplicate_of && !r.needs_review && OPEN.includes(r.status);
+    if (pick) list.push('classify');
+    else if (!r.needs_review && OPEN.includes(r.status) && attempts < 5) list.push(attempts ? 'resend' : 'send');
     if (r.needs_review && r.status === 'new') list.push('approve');
     if (r.status === 'new') list.push('reject');
     if (!r.needs_review && NEXT_STATUS[r.status]) list.push('status');
-    if (OPEN.includes(r.status)) list.push('classify');
+    if (OPEN.includes(r.status) && !pick) list.push('classify');
     if (OPEN.includes(r.status) && !r.duplicate_of && !children.length) list.push('duplicate');
     if (p.user_id) list.push('restrict');
     return list;
@@ -710,7 +731,8 @@
     if (actOpen && (list.includes(actOpen) || actOpen === 'forward')) sec.append(actionForm(actOpen, r, a, p));
     const bar = el('div', 'act-bar');
     list.forEach(k => {
-      const b = el('button', 'btn btn-sm ' + ACT[k].cls + (actOpen === k ? ' on' : ''), CS.t(ACT[k].key));
+      const pick = k === 'classify' && list[0] === k;                 // no institution yet: this is the main button
+      const b = el('button', 'btn btn-sm ' + (pick ? 'btn-accent' : ACT[k].cls) + (actOpen === k ? ' on' : ''), CS.t(pick ? 'aPickInst' : ACT[k].key));
       b.type = 'button'; b.setAttribute('aria-expanded', actOpen === k);
       b.addEventListener('click', () => { actOpen = actOpen === k ? null : k; renderDetail(); });
       bar.append(b);
