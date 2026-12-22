@@ -20,6 +20,7 @@ supabase/
   functions/
     submit-report/       подаване на сигнал: Turnstile, лимити, снимки без EXIF, адрес и населено място, пречистване на текста
     geocode-search/      търсене по адрес във формата: Geoapify + населените места, само в общината, с лимит (033)
+    check-signup-email/  приема ли поща домейнът на имейла (MX) и не е ли временна поща, преди Supabase Auth да създаде профил (AUTH-5)
     send-emails/         опашките с писма към институции и граждани (pg_cron всяка минута)
     resend-webhook/      статус на доставката от Resend (подписът се проверява)
     maintenance/         нощна поддръжка: стари временни снимки, снимки на обезличени сигнали, проверка на базата
@@ -30,6 +31,7 @@ e2e/                     Playwright тест на основния сценар�
 tools/
   dev-submit.html        ръчен тест на submit-report
   geocoder-test.html     какъв адрес и населено място записва submit-report за дадена точка (без да създава сигнал)
+  update-disposable.mjs  обновява списъка с домейни за временна поща (после deploy на check-signup-email)
   backup/                шифрован експорт и възстановяване на базата (SEC-9)
 .github/workflows/
   backup.yml             седмичен шифрован експорт и ръчен експорт преди миграция
@@ -80,6 +82,7 @@ SQL тестовете в `supabase/tests/` създават тестови да
 ```
 npx supabase functions deploy submit-report
 npx supabase functions deploy geocode-search
+npx supabase functions deploy check-signup-email --no-verify-jwt
 npx supabase functions deploy send-emails --no-verify-jwt
 npx supabase functions deploy resend-webhook --no-verify-jwt
 npx supabase functions deploy maintenance --no-verify-jwt
@@ -91,6 +94,9 @@ npx supabase functions deploy maintenance --no-verify-jwt
 Тайните (Resend, Turnstile, Geoapify, `CRON_SECRET`, `ALLOWED_ORIGINS`) са само в Supabase → Edge Functions → Secrets;
 `SUPABASE_URL` и `SUPABASE_SERVICE_ROLE_KEY` Supabase подава сам. `geocode-search` ползва същите `GEOAPIFY_API_KEY`
 и `ALLOWED_ORIGINS` като `submit-report`. pg_cron чете адреса на проекта и `cron_secret` от Vault.
+
+`check-signup-email` я вика Supabase Auth: Authentication → Auth Hooks → **Before User Created** (HTTPS). Тайната, която
+Dashboard дава там, е и в Secrets като `BEFORE_USER_CREATED_HOOK_SECRET`. При нов проект (production) се правят и двете.
 
 ## Резервни копия (SEC-9)
 

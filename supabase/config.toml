@@ -402,7 +402,11 @@ deno_version = 2
 # secret_key = "env(SECRET_VALUE)"
 
 # Функциите, които не се викат с потребителски токен (както при deploy с --no-verify-jwt):
-# send-emails и maintenance ги вика pg_cron с CRON_SECRET, resend-webhook — Resend с подпис.
+# send-emails и maintenance ги вика pg_cron с CRON_SECRET, resend-webhook — Resend с подпис,
+# check-signup-email — Supabase Auth с подпис (локално не е включена като hook, затова e2e не я минава).
+[functions.check-signup-email]
+verify_jwt = false
+
 [functions.send-emails]
 verify_jwt = false
 
