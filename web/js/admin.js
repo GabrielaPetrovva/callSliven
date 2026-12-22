@@ -1,7 +1,10 @@
-/* CallSliven — admin panel, part 1 (read only): ADM-1 access, ADM-3 list and filters, ADM-4 "needs attention",
-   ADM-5 report detail, ADM-14 deadlines in yellow / red.
-   The browser decides nothing about access: every table and function checks is_staff() (role + aal2) in the database.
-   Texts from the database always go in with textContent (SEC-5). Actions (approve, reject, send…) come in part 2.
+/* CallSliven — the admin panel. One page for all staff:
+     Сигнали                       every administrator: ADM-1 access, ADM-3 list and filters, ADM-4 "needs attention",
+                                   ADM-5 report detail, ADM-14 deadlines in yellow / red, and all actions
+     Акаунти, Изпращане, Журнал    only a Super Admin; they live in super-admin.js (window.CS_SUPER)
+   An administrator sees no tabs, only the reports. This file also switches the tabs (the address decides which one is open).
+   The browser decides nothing about access: every table and function checks is_staff() or is_super_admin() (role + aal2)
+   in the database. Texts from the database always go in with textContent (SEC-5). Bulgarian only, as all staff pages.
    Look (admin.css): a bento strip of counters, a graphite table with a deadline bar per report,
    and a graphite detail whose actions sit in a dock at the bottom. */
 (() => {
@@ -11,7 +14,8 @@
 
   CS.addStrings({
     bg: {
-      aTitle:'Админ <em>панел</em>', refresh:'Обнови', lead:(n, t) => `Отворени сигнали: ${n} · обновено в ${t}`,
+      aTitle:'Админ <em>панел</em>', refresh:'Обнови', lead:(n, t) => `Отворени сигнали: ${n} · обновено в ${t}`, leadTabs:t => `Обновено в ${t}`,
+      vOpen:n => `${n} ${n === 1 ? 'отворен' : 'отворени'}`, openAccount:'Отвори акаунта',
       deniedT:'Нямаш достъп', deniedX:'Тази страница е само за администраторите на общината.', toHome:'Към началото',
       attTitle:'Изискват внимание',
       tAll:'Всички', tAllTile:'Отворени сигнали', tSuspicious:'Подозрителни', tCritical:'Критични', tFirst:'Просрочена реакция', tResolve:'Просрочено решаване',
@@ -54,7 +58,7 @@
       fApproveX:'Сигналът става публичен на картата, а сроковете тръгват от сега. Пречистеният текст по-горе е това, което ще видят всички.',
       fRejectReason:'Причина', fRejectNote:'Бележка до подателя', fRejectHint:'По желание. Подателят я вижда в имейла и в „Моите сигнали“. Не се публикува.',
       fNewStatus:'Нов статус', fPublicNote:'Публична бележка', fNoteHint:'По желание. Вижда се публично в хронологията на сигнала.', fNoteReq:'Задължително при „Затворен“. Вижда се публично — кратко и без лични данни.',
-      fSub:'Подкатегория', fInst:'Институция', fPrio:'Приоритет', fReason:'Причина за промяната', fReasonHint:'Задължително. Записва се в журнала, не се публикува.',
+      fSub:'Подкатегория', fInst:'Институция', fReason:'Причина за промяната', fReasonHint:'Задължително. Записва се в журнала, не се публикува.',
       fClassHint:'Промени само това, което е нужно. Сроковете се преизчисляват при нов приоритет.',
       fMainNumber:'Номер на основния сигнал', fDupHint:'Този сигнал ще води към основния. Подателят ще следи хронологията на основния сигнал.',
       fDays:'За колко дни', fRestrictHint:'Подателят няма да може да подава нови сигнали. Действието се записва в журнала.', days:n => n === 0 ? 'Свали ограничението' : `${n} ${n === 1 ? 'ден' : 'дни'}`,
@@ -80,84 +84,13 @@
       e_sending_paused:'Изпращанията са спрени от Super Admin.', e_no_institution:'Сигналът няма институция. Избери я от „Класификация“.',
       e_too_many_attempts:'Достигнати са 5 опита за изпращане.', e_no_demo_email:'Демо имейлът не е настроен. Super Admin трябва да го попълни.',
       e_invalid_dispatch:'Това изпращане вече не чака ръчно уведомяване.', eTick:'Сложи отметката, за да потвърдиш.'
-    },
-    en: {
-      aTitle:'Admin <em>panel</em>', refresh:'Refresh', lead:(n, t) => `Open reports: ${n} · updated at ${t}`,
-      deniedT:'No access', deniedX:'This page is for municipal administrators only.', toHome:'Back to home',
-      attTitle:'Needs attention',
-      tAll:'All', tAllTile:'Open reports', tSuspicious:'Suspicious', tCritical:'Critical', tFirst:'First response overdue', tResolve:'Resolution overdue',
-      tFailed:'Delivery failed', tManual:'Manual notice pending',
-      sysErr:n => `System errors in the last 24 h: ${n}. A Super Admin sees them in the log.`, queued:n => `Waiting in the send queue: ${n}.`,
-      searchLabel:'Search', searchPh:'# or text from the report',
-      fStatus:'Status', fCat:'Category', fPrio:'Priority', fSort:'Sort',
-      stOpen:'Open', stAny:'All statuses', allCats:'All categories', allPrio:'Any priority',
-      sortNew:'Newest first', sortOld:'Oldest first', sortPrio:'By priority', sortDue:'By resolution deadline',
-      s_new:'New', s_sent:'Sent', s_in_progress:'In progress', s_resolved:'Resolved', s_closed:'Closed', s_rejected:'Rejected', s_withdrawn:'Withdrawn',
-      review:'Awaiting review',
-      p_critical:'Critical', p_high:'High', p_medium:'Medium', p_low:'Low',
-      found:n => `${n} ${n === 1 ? 'report' : 'reports'}`, more:'Show more',
-      emptyAll:'No reports match these filters.', emptyView:'Nothing here. Good.',
-      lateFirst:'First response overdue', lateResolve:'Resolution deadline passed', dispatchFailed:'Delivery failed',
-      dueAfter:'after approval', dueFirstLate:'response overdue',
-      close:'Close', publicPage:'Public page',
-      secOriginal:'Text from the submitter', secPublic:'Public text (cleaned)', secPlace:'Place', secPhotos:'Photos', secDeadlines:'Deadlines',
-      secRouting:'Classification and institution', secTimeline:'Timeline', secDispatch:'Sent to institutions', secLinks:'Duplicates',
-      submitter:'Submitter', unknownUser:'Profile deleted', submitted:'Submitted', firstAction:'First administrator action', none:'—',
-      exactAddr:'Exact address (for the institution only)', publicAddr:'Public address', noAddr:'Address not determined.',
-      coords:'Coordinates', openMap:'Open in OpenStreetMap',
-      noPhotos:'No photos.', photoN:(i, n) => `Photo ${i} of ${n}`, photoFail:"The photos didn't load.",
-      dueFirst:'First response', dueResolve:'Resolution', dueNone:'Deadlines start after approval.', dueStopped:'Deadlines do not apply to this status.',
-      category:'Category', institution:'Institution', copyTo:'Copy to', noInst:'Institution to be determined', priority:'Priority',
-      demo:'demo', manual:'manual', attempt:n => `Attempt ${n}`, noDispatch:'Not sent yet.', resendReason:'Reason for sending again',
-      d_queued:'Queued', d_sending:'Sending', d_sent:'Sent', d_delivered:'Delivered', d_failed:'Delivery failed', d_manual:'Waiting for manual notice', d_forwarded:'Forwarded by hand',
-      dupOf:'Duplicate of report', dupChildren:'Linked to this report',
-      reasonsT:'Why it is suspicious', r_email:'Email in the text', r_url:'Link in the text', r_plate:'Number plate', r_phone_or_id:'Phone or ID number',
-      r_caps:'Almost all capitals', r_repeat:'Many repeated characters', r_ip_burst:'Many reports from one IP address within an hour',
-      r_honeypot:'Hidden field filled in', r_too_fast:'Sent too fast', r_same_text:'Same text as another report',
-      r_profanity:'Obscene or offensive words',
-      rejectT:'Reason for rejection', rj_insufficient_info:'Not enough information', rj_out_of_scope:"Outside the municipality's competence", rj_inappropriate:'Inappropriate content', rj_spam:'Spam',
-      inIn:x => `in ${x}`, ago:x => `${x} ago`, uMin:n => `${n} min`, uH:n => `${n} h`, uD:n => `${n} ${n === 1 ? 'day' : 'days'}`,
-      eLoad:"The data didn't load. Check the connection and press Refresh.", eDetail:"The report didn't load.",
-      eNotFound:'There is no report with this number.', eSession:'Your session expired. Log in again.', docTitle:'Admin panel',
-      // ── part 2: actions ──
-      actions:'Actions', aApprove:'Approve', aReject:'Reject', aStatus:'Change status', aClassify:'Classification', aDuplicate:'Duplicate', aRestrict:'Restrict submitter',
-      cancel:'Cancel', confirm:'Confirm',
-      fApproveX:'The report becomes public on the map and the deadlines start now. The cleaned text above is what everyone will see.',
-      fRejectReason:'Reason', fRejectNote:'Note to the submitter', fRejectHint:'Optional. The submitter sees it in the email and in My reports. Not published.',
-      fNewStatus:'New status', fPublicNote:'Public note', fNoteHint:'Optional. Shown publicly in the report timeline.', fNoteReq:'Required for "Closed". Shown publicly — short and without personal data.',
-      fSub:'Subcategory', fInst:'Institution', fPrio:'Priority', fReason:'Reason for the change', fReasonHint:'Required. Saved in the log, not published.',
-      fClassHint:'Change only what is needed. Deadlines are recalculated for a new priority.',
-      fMainNumber:'Number of the main report', fDupHint:'This report will point to the main one. The submitter will follow the main report timeline.',
-      fDays:'For how many days', fRestrictHint:'The submitter cannot send new reports. The action is saved in the log.', days:n => n === 0 ? 'Lift the restriction' : `${n} ${n === 1 ? 'day' : 'days'}`,
-      okApprove:'Report approved', okReject:'Report rejected', okStatus:'Status changed', okClassify:'Classification changed', okDuplicate:'Report linked', okRestrict:'Submitter restricted', okUnrestrict:'Restriction lifted',
-      eShort:n => `At least ${n} characters.`, eChoose:'Choose a value.', eNumber:'Enter a report number.',
-      e_version_conflict:'Another administrator just changed this report. We loaded the new version — check it and try again.',
-      e_invalid_transition:'This action is not allowed for the current status.', e_note_required:'For "Closed" write a short public reason (at least 5 characters).',
-      e_reason_required:'Write a reason (at least 5 characters).', e_nothing_to_change:'There is nothing to save.', e_invalid_subcategory:'This subcategory is not active.',
-      e_invalid_institution:'This institution is not active.', e_invalid_main_report:'There is no such public main report (or it is a duplicate itself).',
-      e_already_linked:'The report is already linked, or other reports are linked to it.', e_not_in_review:'The report is no longer awaiting review.',
-      e_needs_review:'Approve the report first.', e_invalid_days:'Choose 0 to 7 days.', e_invalid_target:'Only a citizen can be restricted.',
-      e_not_staff:'Your second-factor session expired. Log in again.', e_report_not_found:'Report not found.', eAction:"The action didn't go through. Try again.",
-      // ── part 3: sending to institutions ──
-      aSend:'Send to the institution', aResend:'Send again', aForward:'Mark as forwarded',
-      fSendX:"The email contains the number, category, title, cleaned text, exact place and links to the photos (valid 7 days). The submitter's name and contacts are not sent.",
-      fTo:'To', fCc:'Copy to', fNoEmail:'no email — notify them by hand, then mark as forwarded',
-      fDemo:e => `Real sending is off for this institution. The email goes to the demo address: ${e}.`, fDemoNone:'Real sending is off and the demo address is not set. A Super Admin must fill it in.',
-      fResendX:n => `This will be attempt ${n} of 5. The email is sent again to all recipients.`, fResendReason:'Reason for sending again',
-      fNoInstX:'The report has no institution. Choose one in Classification first.', fPausedX:'Sending is paused by a Super Admin.',
-      fForwardX:'Confirm that the institution was notified another way (phone, letter).', fForwardQ:'I confirm the institution has been notified.',
-      okSend:'The email is in the send queue', okResend:'The email is in the queue again', okForward:'Marked as forwarded',
-      pending:'Sending in progress — this updates by itself.', maxAttempts:'All 5 send attempts are used.',
-      e_sending_paused:'Sending is paused by a Super Admin.', e_no_institution:'The report has no institution. Choose one in Classification.',
-      e_too_many_attempts:'All 5 send attempts are used.', e_no_demo_email:'The demo address is not set. A Super Admin must fill it in.',
-      e_invalid_dispatch:'This dispatch is no longer waiting for a manual notice.', eTick:'Tick the box to confirm.'
     }
   });
 
   /* ═════════ Small helpers ═════════ */
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   const tr = (key, ...a) => { const v = CS.t(key); return typeof v === 'function' ? v(...a) : (v === undefined ? key : v); };
-  const loc = () => CS.lang === 'bg' ? 'bg-BG' : 'en-GB';
+  const loc = () => 'bg-BG';
   const fmt = iso => iso ? new Date(iso).toLocaleString(loc(), { day:'numeric', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' }) : CS.t('none');
   function rel(iso) {
     const ms = new Date(iso) - Date.now(), a = Math.abs(ms);
@@ -211,6 +144,78 @@
   const state = { view:'all', status:'open', cat:'', prio:'', sort:'newest', q:'' };
   let items = [], total = 0, seq = 0, failedIds = [];
   let settings = null;         // app_settings: sending_enabled, demo_email (staff can read)
+  let openNumber = null, dSeq = 0, dMap = null, detail = null;     // the open report
+
+  /* ═════════ Tabs ═════════
+     The address decides what is open, so Back works and links can be shared between staff:
+       #n=<number>            a report            #accounts, #sending, #log   the Super Admin tabs
+       #accounts/<number>     the account of the person who submitted this report
+     SUPER is window.CS_SUPER (super-admin.js) for a Super Admin and null for an administrator, who has no tabs. */
+  const TABS = ['reports', 'accounts', 'sending', 'log'];
+  let SUPER = null, tab = 'reports', routed = false;
+
+  // the page behind an open detail must not scroll on narrow screens (admin.css); only the visible tab counts
+  function syncDetailOpen() {
+    document.body.classList.toggle('detail-open', tab === 'reports' ? openNumber !== null : !!SUPER && SUPER.detailOpen(tab));
+    fitDetail();
+  }
+  /* The open report or account reaches exactly to the bottom of the screen and scrolls inside (super-admin.css), so its buttons
+     stay in one place. Its top moves while the page scrolls, so the height is measured again. Not used on narrow screens. */
+  function fitDetail() {
+    const grid = $(tab === 'reports' ? '#grid' : '#u-grid');
+    const top = Math.max(12, grid.getBoundingClientRect().top);
+    document.body.style.setProperty('--dh', Math.max(320, Math.round(innerHeight - top - 12)) + 'px');
+  }
+  let fitTick = false;
+  const fitSoon = () => { if (!fitTick) { fitTick = true; requestAnimationFrame(() => { fitTick = false; fitDetail(); }); } };
+  addEventListener('scroll', fitSoon, { passive:true });
+  addEventListener('resize', fitSoon);
+  if (window.ResizeObserver) new ResizeObserver(fitSoon).observe($('#panel'));      // the counters or a note above changed height
+  function showTab(t) {
+    tab = SUPER && TABS.includes(t) ? t : 'reports';
+    $('#pane-reports').hidden = tab !== 'reports';
+    $('#pane-super').hidden = tab === 'reports';
+    if (SUPER) {
+      TABS.forEach(x => {
+        const b = $('#tab-' + x), on = x === tab;
+        b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+        $('#pane-' + x).hidden = !on;
+      });
+      SUPER.show(tab);
+    }
+    syncDetailOpen();
+    if (tab === 'reports' && dMap) setTimeout(() => dMap && dMap.invalidateSize(), 60);   // the map was hidden with its tab
+  }
+  function goTab(t) { location.hash = t === 'reports' && openNumber !== null ? 'n=' + openNumber : t; }
+  function route() {
+    routed = true;
+    const h = location.hash;
+    let m = /^#n=(\d{1,12})$/.exec(h);
+    if (m) {
+      const n = +m[1], back = tab !== 'reports';
+      showTab('reports');
+      if (back && n === openNumber && actOpen) return;       // back to a report with an unfinished form: keep what is typed
+      openDetail(n);
+      return;
+    }
+    m = /^#accounts\/(\d{1,12})$/.exec(h);
+    if (m && SUPER) { showTab('accounts'); SUPER.openSubmitter(m[1]); return; }
+    const t = h.slice(1);
+    if (SUPER && t !== 'reports' && TABS.includes(t)) { showTab(t); return; }
+    showTab('reports');
+    if (openNumber !== null) closeDetail();
+  }
+  addEventListener('hashchange', () => { if (sb) route(); });
+  $$('#tabs [role="tab"]').forEach((b, i, all) => {
+    b.addEventListener('click', () => goTab(b.dataset.tab));
+    b.addEventListener('keydown', e => {           // arrow keys move between the tabs
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const next = all[(i + d + all.length) % all.length];
+      next.focus(); goTab(next.dataset.tab);
+    });
+  });
 
   const VIEWS = [
     { id:'all', key:'tAll', tile:'tAllTile', icon:'list' },
@@ -400,13 +405,14 @@
     if (!open.error) {
       openCount = open.count || 0;
       renderTiles();
-      $('#lead').textContent = tr('lead', openCount, new Date().toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' }));
+      const at = new Date().toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' });
+      // with tabs the number of open reports is on the first tab, so the line under the title is only the time
+      $('#lead').textContent = SUPER ? tr('leadTabs', at) : tr('lead', openCount, at);
+      $('#val-reports').textContent = tr('vOpen', openCount);
     }
   }
 
   /* ═════════ Detail ═════════ */
-  let openNumber = null, dSeq = 0, dMap = null, detail = null;
-
   function section(titleKey, cls = '') {
     const s = el('section', 'd-sec ' + cls);
     s.append(el('h3', 'd-h', CS.t(titleKey)));
@@ -423,8 +429,8 @@
     const my = ++dSeq;
     if (number !== openNumber) actOpen = null;
     openNumber = number;
-    $$('.a-row').forEach(li => li.classList.toggle('selected', li.querySelector('.a-num').textContent === '№' + number));
-    $('#detail').hidden = false; $('#grid').classList.add('with-detail'); document.body.classList.add('detail-open');
+    $$('#list .a-row').forEach(li => li.classList.toggle('selected', li.querySelector('.a-num').textContent === '№' + number));
+    $('#detail').hidden = false; $('#grid').classList.add('with-detail'); syncDetailOpen();
     $('#d-loading').hidden = false; $('#d-body').hidden = true; $('#d-alert').classList.remove('show');
     try {
       const { data:r, error } = await sb.from('reports')
@@ -462,15 +468,18 @@
   function closeDetail() {
     dSeq++; openNumber = null; detail = null;
     if (dMap) { dMap.remove(); dMap = null; }
-    $('#detail').hidden = true; $('#grid').classList.remove('with-detail'); document.body.classList.remove('detail-open');
-    $$('.a-row.selected').forEach(li => li.classList.remove('selected'));
+    $('#detail').hidden = true; $('#grid').classList.remove('with-detail'); syncDetailOpen();
+    $$('#list .a-row.selected').forEach(li => li.classList.remove('selected'));
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }
   $('#d-close').addEventListener('click', closeDetail);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && openNumber !== null && !document.querySelector('.dd.open')) closeDetail(); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && tab === 'reports' && openNumber !== null && !document.querySelector('.dd.open')) closeDetail(); });
 
+  let shown = null;            // the report drawn last: the same one keeps its place when a form opens, another one starts from the top
   function renderDetail() {
     if (!detail) return;
+    const card = $('#detail .detail-card'), keep = shown === detail.r.number && !$('#d-body').hidden ? card.scrollTop : 0;
+    shown = detail.r.number;
     const { r, events, urls, photoCount, dispatches, name, master, children } = detail;
     const a = r.report_admin || {}, p = r.report_private || {};
     const s = subs.find(x => x.id === r.subcategory_id), c = s && cats.find(x => x.id === s.category_id);
@@ -511,8 +520,14 @@
     // texts
     const t = section('secOriginal');
     const facts = el('dl', 'facts plain');
-    facts.append(fact(CS.t('submitter'), name && (name.out_first_name || name.out_last_name)
-      ? [name.out_first_name, name.out_last_name].filter(Boolean).join(' ') : CS.t('unknownUser')));
+    const who = el('span', null, name && (name.out_first_name || name.out_last_name)
+      ? [name.out_first_name, name.out_last_name].filter(Boolean).join(' ') : CS.t('unknownUser'));
+    const submitter = fact(CS.t('submitter'), who);
+    if (SUPER && p.user_id) {                // straight to the submitter's account; only a Super Admin has the Accounts tab
+      const acc = el('a', 'link d-acc', CS.t('openAccount') + ' →'); acc.href = '#accounts/' + r.number;
+      submitter.querySelector('dd').append(acc);
+    }
+    facts.append(submitter);
     facts.append(fact(CS.t('submitted'), fmt(p.created_at || r.created_at)));
     t.append(facts, el('p', 'd-text', p.original_description || r.description));
     body.append(t);
@@ -639,9 +654,10 @@
     // the queue is sent every minute (send-emails); while something waits, the detail checks again every 15 s
     if (dispatches.some(d => d.status === 'queued' || d.status === 'sending')) {
       const mySeq = dSeq, n = openNumber;
-      setTimeout(() => { if (mySeq === dSeq && openNumber === n && !actOpen && !document.hidden) openDetail(n); }, 15000);
+      setTimeout(() => { if (mySeq === dSeq && openNumber === n && tab === 'reports' && !actOpen && !document.hidden) openDetail(n); }, 15000);
     }
     if (!actOpen) $('#detail').scrollTop = 0;
+    card.scrollTop = keep;
     if (dMap) { dMap.remove(); dMap = null; }
     if (ll && window.L) {
       dMap = L.map('d-map', { scrollWheelZoom:false, zoomControl:true }).setView(ll, 17);
@@ -861,6 +877,7 @@
       actOpen = null;
       toast(CS.t(job.ok));
       refreshAll();
+      if (SUPER) SUPER.afterChange();                        // the action is in the log at once
     });
     setTimeout(() => { const f = form.querySelector('textarea, input, .dd-btn'); f && f.focus({ preventScroll:true }); }, 30);
     return form;
@@ -874,30 +891,24 @@
     if (error) console.warn('[CallSliven] app_settings:', error);
     settings = data || null;
   }
+  async function loadInstitutions() {
+    const { data, error } = await sb.from('institutions').select('id, name, email, real_send, active').order('name');
+    if (error) { console.warn('[CallSliven] institutions (migration 021 applied?):', error); return; }
+    insts = data || [];
+  }
   async function refreshAll() {
     const n = openNumber;
     await Promise.all([loadCounts(), loadList(true), loadSettings()]);
-    if (n !== null) await openDetail(n);
+    if (n !== null && n === openNumber) await openDetail(n);
   }
 
-  /* ═════════ Hash: #n=<number> opens a report (links can be shared between staff) ═════════ */
-  function fromHash() {
-    const m = /^#n=(\d{1,12})$/.exec(location.hash);
-    if (m) openDetail(+m[1]); else if (openNumber !== null) closeDetail();
-  }
-  addEventListener('hashchange', fromHash);
-
-  /* ═════════ Language and refresh ═════════ */
-  document.addEventListener('cs:lang', () => {
-    document.title = CS.t('docTitle') + ' · CallSliven';
-    if (!sb) return;
-    renderTiles(); renderFilters(); renderList(); renderDetail();
-    if (alertKey) $('#alert .alert-text').textContent = CS.t(alertKey);
-  });
+  /* ═════════ Refresh: the open tab, and the counters always ═════════ */
   $('#refresh').addEventListener('click', async () => {
     const b = $('#refresh'); b.disabled = true;
-    await Promise.all([loadCounts(), loadList(true)]);
-    if (openNumber !== null) await openDetail(openNumber);
+    if (tab === 'reports') {
+      await Promise.all([loadCounts(), loadList(true)]);
+      if (openNumber !== null) await openDetail(openNumber);
+    } else await Promise.all([loadCounts(), SUPER.refresh(tab)]);
     b.disabled = false;
   });
 
@@ -915,18 +926,25 @@
       return;
     }
     sb = ctx.sb;
+    if (role === 'super_admin' && window.CS_SUPER) {
+      SUPER = window.CS_SUPER;
+      document.body.classList.add('has-tabs');
+      $('#tabs').hidden = false;
+      SUPER.init({ sb, me:ctx.user.id,
+        // the switches in "Изпращане" also change what the send form in "Сигнали" says
+        onSending:() => Promise.all([loadSettings(), loadInstitutions()]) });
+    }
     $('#panel').hidden = false;
-    const [c, s, i] = await Promise.all([
+    if (SUPER && /^#(accounts|sending|log)\b/.test(location.hash)) route();      // a link to such a tab does not wait for the reports
+    const [c, s] = await Promise.all([
       sb.from('categories').select('id, name, sort_order').order('sort_order').order('name'),
       sb.from('subcategories').select('id, category_id, name, sort_order').order('sort_order').order('name'),
-      sb.from('institutions').select('id, name, email, real_send, active').order('name')
+      loadInstitutions(), loadSettings()
     ]);
-    cats = c.data || []; subs = s.data || []; insts = i.data || [];
-    await loadSettings();
-    if (i.error) console.warn('[CallSliven] institutions (migration 021 applied?):', i.error);
+    cats = c.data || []; subs = s.data || [];
     renderTiles(); renderFilters();
     await Promise.all([loadCounts(), loadList(true)]);
-    fromHash();
+    if (!routed) route();
     setInterval(() => { if (!document.hidden) loadCounts(); }, 60000);   // the counters stay fresh while the page is open
   });
 })();

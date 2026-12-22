@@ -1,29 +1,59 @@
-/* CallSliven — Super Admin page (loads after base.css, profile.css and admin.css, and reuses their look:
-   grey page, graphite surfaces, mint accent). The three tabs are bento tiles; the note beside them is dashed. */
+/* CallSliven — the tabs of the admin panel and the Super Admin panes: accounts, sending, log.
+   Loads on admin.html after base.css, profile.css and admin.css, and reuses their look (grey page, graphite surfaces, mint accent).
+   body.has-tabs is set only for a Super Admin; an administrator sees the panel without tabs, exactly as in admin.css. */
 
-/* ═════════ Tabs as bento tiles ═════════ */
-.sa-top{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,1fr);gap:10px;margin-bottom:12px}
-.sa-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.sa-tabs [role="tab"]{position:relative;display:grid;grid-template-columns:1fr auto;grid-template-areas:"sub ico" "name name";align-items:start;gap:10px;
-  min-height:96px;padding:14px 18px;border-radius:18px;border:1px solid var(--a-ln);background:var(--a-sf2);color:var(--a-tx);text-align:left;font:inherit;
-  transition:background-color var(--t-ctrl) var(--ease-out), box-shadow var(--t-ctrl) var(--ease-out), transform var(--t-ctrl) var(--ease-out)}
-.sa-tabs [role="tab"]:hover{background:#353B37}
-.sa-tabs [role="tab"]:active{transform:scale(.985)}
-.sa-tabs [role="tab"] svg{grid-area:ico;width:18px;height:18px;color:var(--a-mu)}
-.sa-tab-sub{grid-area:sub;font-size:13px;color:var(--a-mu)}
-.sa-tab-name{grid-area:name;align-self:end;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font-size:22px;font-weight:500;letter-spacing:-.01em;color:#fff}
-.sa-tab-x{font-size:12.5px;font-weight:400;letter-spacing:0;color:var(--mint)}
-.sa-tab-x:empty{display:none}
-/* when sending is paused the tile says so in red; the separate "paused" pill is only needed on phones */
-#tab-sending.is-off .sa-tab-val{color:#FFB1A8}
-#tab-sending.is-off .sa-tab-x{color:var(--a-mu)}
-.sa-tabs [role="tab"][aria-selected="true"]{background:var(--a-deep);box-shadow:inset 0 0 0 1.5px var(--mint)}
-.sa-tabs [role="tab"][aria-selected="true"] svg{color:var(--mint)}
-.sa-tab-flag:not([hidden]){display:none}
-.sa-tab-flag{padding:2px 9px;border-radius:999px;background:var(--a-red-bg);color:#FFB1A8;font-size:12px;font-weight:500;letter-spacing:0;animation:flag 2.4s ease-in-out infinite}
-@keyframes flag{50%{box-shadow:0 0 0 4px rgba(255,120,105,.14)}}
-.sa-note{display:flex;align-items:center;padding:14px 18px;border-radius:18px;border:1px dashed rgba(38,42,40,.28);font-size:13px;line-height:1.5;color:#4E5450}
-.sa-pane{animation:csUp var(--t-panel) var(--ease-out) both}
+/* ═════════ Tabs: Сигнали | Акаунти | Изпращане | Журнал ═════════ */
+.a-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.a-tabs [role="tab"]{position:relative;display:flex;align-items:center;gap:13px;min-height:72px;padding:10px 16px;border:0;border-radius:18px;background:#CFD4CF;color:#2A322D;text-align:left;font:inherit;
+  transition:background-color var(--t-ctrl) var(--ease-out), color var(--t-ctrl) var(--ease-out), transform var(--t-ctrl) var(--ease-out)}
+.a-tabs [role="tab"]:hover{background:#C4CAC4}
+.a-tabs [role="tab"]:active{transform:scale(.985)}
+.a-tab-ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(38,42,40,.08)}
+.a-tab-ico svg{width:18px;height:18px}
+.a-tab-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.a-tab-txt b{font-size:15.5px;font-weight:500;line-height:1.3}
+.a-tab-txt small{font-size:12.5px;line-height:1.35;color:#4B554F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-tabs [role="tab"][aria-selected="true"]{background:var(--a-sf);color:var(--a-tx)}
+.a-tabs [role="tab"][aria-selected="true"] .a-tab-ico{background:rgba(166,227,180,.15);color:var(--mint)}
+.a-tabs [role="tab"][aria-selected="true"] small{color:var(--a-mu)}
+/* sending is paused: the line turns red; on phones, where there is no line, a red dot */
+#tab-sending.is-off small{color:#A5281D;font-weight:500}
+#tab-sending.is-off[aria-selected="true"] small{color:#FFB1A8}
+.a-tab-flag:not([hidden]){display:none}
+
+/* with tabs above, "needs attention" becomes one low strip instead of seven separate tiles */
+.has-tabs .tiles{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:6px;border-radius:18px;background:var(--a-sf);border:1px solid var(--a-ln)}
+.has-tabs .tile,.has-tabs .tile.tile-main{grid-template-areas:"n ico" "lab lab";gap:3px;min-height:0;padding:9px 12px;border:0;border-radius:13px;background:none}
+.has-tabs .tile:hover{background:var(--a-in)}
+.has-tabs .tile[aria-selected="true"]{background:rgba(166,227,180,.12);box-shadow:none}
+.has-tabs .tile .tile-n,.has-tabs .tile.tile-main .tile-n{align-self:auto;font-size:22px;line-height:1.15}
+.has-tabs .tile[aria-selected="true"]:not(.tone-red):not(.tone-yellow) .tile-n{color:var(--mint)}
+.has-tabs .tile .tile-label,.has-tabs .tile.tile-main .tile-label{align-self:end;font-size:12px}
+.has-tabs .tile .tile-ico{width:15px;height:15px;margin-top:4px}
+
+/* ═════════ The open report / account: the buttons are always at the bottom ═════════
+   For every administrator. The dock is the bottom edge of the panel. On wide screens the panel reaches down to the end of the
+   screen (--dh, set by fitDetail in admin.js) and scrolls inside, so the buttons don't move whatever the length of the list. */
+.d-actions{bottom:0;margin:auto 0 0;padding:12px;border-width:1px 0 0;border-radius:0 0 var(--a-r) var(--a-r)}
+@media (min-width:1101px){
+  .admin-grid.with-detail{min-height:calc(100vh - 24px)}
+  body.detail-open.page-admin .page{padding-bottom:12px}
+  .admin-grid.with-detail .detail-col{position:sticky;top:12px;height:var(--dh,calc(100vh - 24px))}
+  .admin-grid.with-detail .detail-card{min-height:0;height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
+  .detail-card > *{flex-shrink:0}
+  /* the close button stays in the corner while the panel scrolls */
+  .admin-grid.with-detail .d-top{position:sticky;top:14px;right:auto;align-self:flex-end;height:0;margin-right:14px}
+  .d-actions .act-form{max-height:min(56vh,560px,calc(var(--dh,100vh) - 150px))}
+}
+
+/* "Отвори акаунта" under the submitter's name in a report */
+.d-acc{display:block;width:max-content;margin-top:3px;font-size:12.5px}
+
+/* only a fade, and it leaves nothing behind: a pane that moves (transform) would trap the account detail,
+   which covers the whole screen on phones (position:fixed in admin.css) */
+.sa-pane{animation:csFadeIn var(--t-panel) var(--ease-out)}
+#inst-count{white-space:nowrap}
+#sa-alert.show{margin-bottom:12px}
 .sa-hint{font-size:12.5px;line-height:1.5;color:var(--a-mu);margin:0;padding:10px 18px 0;max-width:900px}
 
 /* ═════════ Accounts ═════════ */
@@ -91,6 +121,7 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
 .v-not_found{--c:var(--a-mu);--bg:rgba(255,255,255,.06)}
 
 /* ═════════ Log ═════════ */
+#pane-log .sa-panel{overflow:visible}      /* the "Вид" list may be longer than a short log */
 #pane-log .sa-toolbar{align-items:center}
 #pane-log .sa-toolbar .sa-hint{padding:0 6px;flex:1 1 260px}
 .sa-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -116,23 +147,35 @@ button.a-row-link{width:100%;font:inherit;color:inherit;text-align:left;cursor:p
 .lv-error{--c:#FFB1A8;--bg:rgba(255,120,105,.16)}
 #pane-log .a-empty{margin:18px}
 
-@media (max-width:1100px){
-  .sa-top{grid-template-columns:1fr}
-  .sa-settings{grid-template-columns:1fr}
-}
-@media (max-width:700px){
-  .sa-tabs{gap:8px}
-  .sa-tabs [role="tab"]{min-height:84px;padding:12px;grid-template-areas:"ico ico" "sub sub" "name name";gap:6px}
-  .sa-tab-sub{font-size:15px;font-weight:500;color:#fff}
-  .sa-tab-name{font-size:12px;font-weight:400;color:var(--a-mu)}
-  .sa-tab-x{display:none}
-  /* the "paused" mark becomes a red dot on the tab */
-  .sa-tab-flag:not([hidden]){display:block;position:absolute;top:12px;right:12px;width:9px;height:9px;padding:0;font-size:0;background:#FF8A7E}
-  .sa-log-row{grid-template-columns:1fr;gap:4px;padding:12px 16px}
-  .sa-inst-line{flex-direction:column;align-items:flex-start}
-  .sa-toolbar .dd{flex:1 1 100%}
-}
-@media (prefers-reduced-motion:reduce){ .sa-pane,.sa-contact{animation:none} .sa-state-dot,.sa-tab-flag{animation:none} .sa-tabs [role="tab"]:active{transform:none} }
 /* the dock has no visible heading (its buttons say enough) */
 #u-body .d-actions .d-h{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 #u-body .d-actions .act-form{margin:12px 0 0}
+
+/* ═════════ Narrower screens ═════════ */
+@media (max-width:1100px){
+  .sa-settings{grid-template-columns:1fr}
+  .a-tabs [role="tab"]{padding:10px 12px;gap:10px}
+  .has-tabs .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* phones: the four tabs in one row, an icon above the name */
+@media (max-width:860px){
+  .a-tabs{gap:4px;padding:4px;border-radius:17px;background:#CFD4CF;margin-bottom:10px}
+  .a-tabs [role="tab"]{flex-direction:column;justify-content:center;gap:4px;min-height:56px;padding:6px 2px;border-radius:13px;background:none}
+  .a-tabs [role="tab"]:hover{background:rgba(38,42,40,.06)}
+  .a-tabs [role="tab"][aria-selected="true"]{background:var(--a-sf);color:var(--mint)}
+  .a-tab-ico,.a-tabs [role="tab"][aria-selected="true"] .a-tab-ico{width:auto;height:auto;background:none}
+  .a-tab-txt b{font-size:12px}
+  .a-tab-txt small{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .a-tab-flag:not([hidden]){display:block;position:absolute;top:7px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:#D93F33}
+  #filters .dd:nth-child(odd) .dd-menu{left:auto;right:0}      /* the right column of filters opens to the left, not off the screen */
+  .has-tabs .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+  .has-tabs .tile.tile-main{grid-column:auto;min-height:0}
+  .has-tabs .tile .tile-n,.has-tabs .tile.tile-main .tile-n{font-size:20px}
+  .has-tabs .tile .tile-ico{display:none}
+}
+@media (max-width:700px){
+  .sa-log-row{grid-template-columns:1fr;gap:4px;padding:12px 16px}
+  .sa-inst-line{flex-direction:column;align-items:flex-start}
+  .sa-toolbar .dd{flex:1 1 100%;max-width:none}
+}
+@media (prefers-reduced-motion:reduce){ .sa-pane,.sa-contact{animation:none} .sa-state-dot{animation:none} .a-tabs [role="tab"]:active{transform:none} }

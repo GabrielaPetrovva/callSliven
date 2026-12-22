@@ -6,20 +6,26 @@
 <meta name="robots" content="noindex">
 <title>Админ панел · CallSliven</title>
 <!--
-  CallSliven — admin panel, part 1: attention counters, report list with filters, report detail (ADM-1, 3, 4, 5, 14).
-  Only for staff with a second factor (aal2): every table and function checks is_staff() in the database.
-  Reads: admin_attention_counts, reports + report_admin + report_private, report_events, report_photos (signed links),
-         report_dispatches, institutions (migration 021), staff_get_submitter_name.
+  CallSliven — the admin panel, one page for all staff with a second factor (aal2).
+  Сигнали: attention counters, report list with filters, report detail and actions (ADM-1 … ADM-16). For every administrator.
+  Акаунти, Изпращане, Журнал (SA-1, SA-2, SA-3): tabs only for a Super Admin. An administrator sees no tabs.
+  Every table and function checks is_staff() or is_super_admin() in the database; this page only hides what a person can't use.
+  Reports:  admin_attention_counts, reports + report_admin + report_private, report_events, report_photos (signed links),
+            report_dispatches, institutions (migration 021), staff_get_submitter_name.
+  Accounts: super_admin_find_users (023), super_admin_set_role, super_admin_get_contact (012).
+  Sending:  app_settings, institutions (021), super_admin_update_settings, super_admin_set_real_send (013).
+  Log:      super_admin_audit (023), system_events (015).
+  Addresses: #n=<number> a report, #accounts, #accounts/<number> the submitter of a report, #sending, #log.
   Look: grey page, graphite surfaces, mint accent, the shared left glass rail (common.js builds it). Bulgarian only.
-  Styles: fonts.css, base.css, profile.css (cards, alerts, buttons), leaflet.css, admin.css.
-  Scripts: supabase-js, config.js, sb.js, leaflet, common.js, admin.js.
-  The "Super Admin" button (class super-only) is shown by common.js only to a Super Admin.
+  Styles: fonts.css, base.css, profile.css (cards, alerts, buttons), leaflet.css, admin.css, super-admin.css (tabs and the three panes).
+  Scripts: supabase-js, config.js, sb.js, leaflet, common.js, super-admin.js (the three tabs), admin.js (reports, tabs, start).
 -->
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/profile.css">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/leaflet.css">
 <link rel="stylesheet" href="css/admin.css">
+<link rel="stylesheet" href="css/super-admin.css">
 </head>
 <body class="page-admin">
 
@@ -63,18 +69,12 @@
         <p class="lead" id="lead"></p>
       </div>
       <div class="head-actions">
-        <a class="btn btn-soft super-only" href="super-admin.html" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16 7l3 3M18 5l2 2"/></svg>
-          <span data-i18n="superAdmin">Super Admin</span>
-        </a>
-        <button type="button" class="btn btn-soft" id="refresh">
+        <button type="button" class="btn btn-soft" id="refresh" aria-label="Обнови">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
           <span data-i18n="refresh">Обнови</span>
         </button>
       </div>
     </div>
-
-    <div class="alert" id="alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
 
     <!-- not staff -->
     <section class="card gate" id="denied" hidden>
@@ -84,53 +84,149 @@
     </section>
 
     <div id="panel" hidden>
-      <!-- ═════════ Needs attention (ADM-4): the bento strip; the first tile is "open reports" ═════════ -->
-      <section class="attention" aria-labelledby="att-h">
-        <h2 class="sr-only" id="att-h" data-i18n="attTitle">Изискват внимание</h2>
-        <div class="tiles" id="tiles" role="tablist"></div>
-        <p class="sys-note" id="sys-note" hidden></p>
-      </section>
+      <!-- ═════════ Tabs: only a Super Admin sees them (admin.js); the short lines are filled in by the scripts ═════════ -->
+      <div class="a-tabs" id="tabs" role="tablist" aria-label="Раздели на админ панела" hidden>
+        <button type="button" role="tab" id="tab-reports" aria-controls="pane-reports" aria-selected="true" data-tab="reports">
+          <span class="a-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/></svg></span>
+          <span class="a-tab-txt"><b>Сигнали</b><small id="val-reports">Списък и действия</small></span>
+        </button>
+        <button type="button" role="tab" id="tab-accounts" aria-controls="pane-accounts" aria-selected="false" tabindex="-1" data-tab="accounts">
+          <span class="a-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14c1.9.8 3 2.9 3 6"/></svg></span>
+          <span class="a-tab-txt"><b>Акаунти</b><small id="val-accounts">Роли и достъп</small></span>
+        </button>
+        <button type="button" role="tab" id="tab-sending" aria-controls="pane-sending" aria-selected="false" tabindex="-1" data-tab="sending">
+          <span class="a-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/></svg></span>
+          <span class="a-tab-txt"><b>Изпращане</b><small id="val-sending">Към институциите</small></span>
+          <span class="a-tab-flag" id="flag-paused" hidden></span>
+        </button>
+        <button type="button" role="tab" id="tab-log" aria-controls="pane-log" aria-selected="false" tabindex="-1" data-tab="log">
+          <span class="a-tab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6M8 2h8v4H8z"/><rect x="4" y="4" width="16" height="18" rx="2.5"/><path d="M8 11h8M8 15h5"/></svg></span>
+          <span class="a-tab-txt"><b>Журнал</b><small id="val-log">Пази се 12 месеца</small></span>
+        </button>
+      </div>
 
-      <div class="admin-grid" id="grid">
-        <!-- ═════════ List: filters (ADM-3) + table ═════════ -->
-        <section class="list-col" aria-labelledby="list-h">
-          <div class="filters" id="filters">
-            <form class="a-search" id="search-form" role="search">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-              <label for="q" class="sr-only" data-i18n="searchLabel">Търсене</label>
-              <input id="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="№ или текст от сигнала">
-            </form>
-            <div id="dd-status"></div>
-            <div id="dd-cat"></div>
-            <div id="dd-prio"></div>
-            <div id="dd-sort"></div>
-          </div>
-          <div class="list-head">
-            <h2 id="list-h" class="list-title"></h2>
-            <span class="list-count" id="count"></span>
-          </div>
-          <div class="a-thead" aria-hidden="true">
-            <span>№</span><span>Сигнал</span><span>Статус</span><span>Приоритет</span><span>Срок за решаване</span>
-          </div>
-          <div class="skeleton-wrap" id="loading"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-          <ol class="a-list" id="list" aria-live="polite"></ol>
-          <p class="a-empty" id="empty" hidden></p>
-          <button type="button" class="btn btn-soft more" id="more" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="more">Покажи още</span></button>
+      <!-- ═════════════════════ Сигнали ═════════════════════ -->
+      <div id="pane-reports">
+        <div class="alert" id="alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
+
+        <!-- ═════════ Needs attention (ADM-4): the bento strip; the first tile is "open reports" ═════════ -->
+        <section class="attention" aria-labelledby="att-h">
+          <h2 class="sr-only" id="att-h" data-i18n="attTitle">Изискват внимание</h2>
+          <div class="tiles" id="tiles" role="tablist" aria-labelledby="att-h"></div>
+          <p class="sys-note" id="sys-note" hidden></p>
         </section>
 
-        <!-- ═════════ Detail (ADM-5): graphite card, the actions sit in a dock at the bottom ═════════ -->
-        <aside class="detail-col" id="detail" aria-label="Детайл на сигнала" hidden>
-          <div class="detail-card">
-            <div class="d-top">
-              <button type="button" class="d-close" id="d-close" data-i18n-aria="close" aria-label="Затвори">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-              </button>
+        <div class="admin-grid" id="grid">
+          <!-- ═════════ List: filters (ADM-3) + table ═════════ -->
+          <section class="list-col" aria-labelledby="list-h">
+            <div class="filters" id="filters">
+              <form class="a-search" id="search-form" role="search">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                <label for="q" class="sr-only" data-i18n="searchLabel">Търсене</label>
+                <input id="q" type="search" autocomplete="off" maxlength="100" data-i18n-ph="searchPh" placeholder="№ или текст от сигнала">
+              </form>
+              <div id="dd-status"></div>
+              <div id="dd-cat"></div>
+              <div id="dd-prio"></div>
+              <div id="dd-sort"></div>
             </div>
-            <div class="skeleton-wrap" id="d-loading"><div class="skeleton"></div><div class="skeleton"></div></div>
-            <div class="alert" id="d-alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
-            <div id="d-body" hidden></div>
+            <div class="list-head">
+              <h2 id="list-h" class="list-title"></h2>
+              <span class="list-count" id="count"></span>
+            </div>
+            <div class="a-thead" aria-hidden="true">
+              <span>№</span><span>Сигнал</span><span>Статус</span><span>Приоритет</span><span>Срок за решаване</span>
+            </div>
+            <div class="skeleton-wrap" id="loading"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+            <ol class="a-list" id="list" aria-live="polite"></ol>
+            <p class="a-empty" id="empty" hidden></p>
+            <button type="button" class="btn btn-soft more" id="more" hidden><span class="spin" aria-hidden="true"></span><span data-i18n="more">Покажи още</span></button>
+          </section>
+
+          <!-- ═════════ Detail (ADM-5): graphite card, the actions sit in a dock at the bottom ═════════ -->
+          <aside class="detail-col" id="detail" aria-label="Детайл на сигнала" hidden>
+            <div class="detail-card">
+              <div class="d-top">
+                <button type="button" class="d-close" id="d-close" data-i18n-aria="close" aria-label="Затвори">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                </button>
+              </div>
+              <div class="skeleton-wrap" id="d-loading"><div class="skeleton"></div><div class="skeleton"></div></div>
+              <div class="alert" id="d-alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
+              <div id="d-body" hidden></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- ═════════════════════ Акаунти, Изпращане, Журнал: Super Admin (super-admin.js) ═════════════════════ -->
+      <div id="pane-super" hidden>
+        <div class="alert" id="sa-alert" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span class="alert-text"></span></div>
+
+        <!-- ═════════ Accounts (SA-1, SA-3) ═════════ -->
+        <section class="sa-pane" id="pane-accounts" role="tabpanel" aria-labelledby="tab-accounts" hidden>
+          <div class="admin-grid" id="u-grid">
+            <section class="list-col" aria-labelledby="u-list-h">
+              <div class="filters sa-toolbar">
+                <form class="a-search" id="u-form" role="search">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+                  <label for="u-q" class="sr-only">Търсене на акаунт</label>
+                  <input id="u-q" type="search" autocomplete="off" maxlength="120" placeholder="Име, точен имейл или № на сигнал">
+                </form>
+                <div id="dd-role"></div>
+              </div>
+              <p class="sa-hint">Имейл се търси само по точен адрес. Имейлът и телефонът не се показват в списъка — само с бутона „Покажи имейл и телефон“ и причина.</p>
+              <div class="list-head">
+                <h2 id="u-list-h" class="list-title"></h2>
+                <span class="list-count" id="u-count"></span>
+              </div>
+              <div class="skeleton-wrap" id="u-loading" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+              <ol class="a-list" id="u-list" aria-live="polite"></ol>
+              <p class="a-empty" id="u-empty" hidden></p>
+            </section>
+
+            <aside class="detail-col" id="u-detail" aria-labelledby="u-d-title" hidden>
+              <div class="detail-card">
+                <div class="d-top">
+                  <button type="button" class="d-close" id="u-close" aria-label="Затвори">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                  </button>
+                </div>
+                <div id="u-body"></div>
+              </div>
+            </aside>
           </div>
-        </aside>
+        </section>
+
+        <!-- ═════════ Sending (SA-2) ═════════ -->
+        <section class="sa-pane" id="pane-sending" role="tabpanel" aria-labelledby="tab-sending" hidden>
+          <div class="sa-settings">
+            <div class="sa-card" id="switch-card"></div>
+            <div class="sa-card" id="demo-card"></div>
+          </div>
+          <section class="sa-panel">
+            <div class="list-head sa-sub-head">
+              <h2 class="list-title">Реално изпращане по институция</h2>
+              <span class="list-count" id="inst-count"></span>
+            </div>
+            <p class="sa-hint">Докато е изключено, писмата до институцията отиват на демо имейла. Може да се включи само за институция с имейл и контакт, потвърден от официален източник. Промяната важи за следващите изпращания — писмата, които вече са в опашката, не се пренасочват.</p>
+            <ol class="a-list sa-inst" id="inst-list"></ol>
+          </section>
+        </section>
+
+        <!-- ═════════ Log ═════════ -->
+        <section class="sa-pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log" hidden>
+          <section class="sa-panel">
+            <div class="filters sa-toolbar">
+              <div id="dd-group"></div>
+              <p class="sa-hint" id="log-hint"></p>
+            </div>
+            <div class="skeleton-wrap" id="log-loading" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+            <ol class="sa-log" id="log-list" aria-live="polite"></ol>
+            <p class="a-empty" id="log-empty" hidden></p>
+            <button type="button" class="btn btn-soft more" id="log-more" hidden><span class="spin" aria-hidden="true"></span><span>Покажи още</span></button>
+          </section>
+        </section>
       </div>
     </div>
   </div>
@@ -143,6 +239,7 @@
 <script src="js/sb.js"></script>
 <script src="vendor/leaflet-1.9.4/leaflet.js"></script>
 <script src="js/common.js"></script>
+<script src="js/super-admin.js"></script>
 <script src="js/admin.js"></script>
 </body>
 </html>

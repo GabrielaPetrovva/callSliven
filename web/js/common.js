@@ -89,7 +89,7 @@
   let lang = 'bg';     // Bulgarian unless the visitor chose English (same as auth.html)
   try { lang = localStorage.getItem('language') === 'en' ? 'en' : 'bg'; } catch (e) {}
 
-  /* The staff panels (admin.html, super-admin.html: <body class="page-admin">) are only in Bulgarian.
+  /* The admin panel (admin.html: <body class="page-admin">) is only in Bulgarian.
      There the language switch is removed and the visitor's saved choice is left untouched,
      so the public pages still open in English for someone who chose it. */
   const isBgOnly = () => !!document.body && document.body.classList.contains('page-admin');
@@ -391,7 +391,7 @@
       location.href = 'auth.html';
     },
     /* replace the "Log in" link with the user menu, or put it back.
-       Anything on the page with class "super-only" (and the menu link) shows only for a Super Admin.
+       Anything on the page with class "super-only" shows only for a Super Admin.
        This only hides links: the database still checks the role and MFA on every request. */
     renderUser(u) {
       CS.user = u;
@@ -420,7 +420,6 @@
             <a href="my-reports.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6M8 2h8v4H8z"/><rect x="4" y="4" width="16" height="18" rx="2.5"/><path d="M8 11h8M8 15h5"/></svg><span data-i18n="myReports">${CS.t('myReports')}</span></a>
             <a href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg><span data-i18n="profile">${CS.t('profile')}</span></a>
             <a href="admin.html" class="staff-only" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3z"/></svg><span data-i18n="adminPanel">${CS.t('adminPanel')}</span></a>
-            <a href="super-admin.html" class="super-only" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16 7l3 3M18 5l2 2"/></svg><span data-i18n="superAdmin">${CS.t('superAdmin')}</span></a>
             <button type="button" class="user-logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg><span data-i18n="logout">${CS.t('logout')}</span></button>
           </div>`;
         right.insertBefore(menu, login || $('.menu-toggle', right));
@@ -439,7 +438,6 @@
       $('.user-full', menu).textContent = [u.firstName, u.lastName].filter(Boolean).join(' ');
       $('.user-mail', menu).textContent = u.email || '';
       $('.staff-only', menu).hidden = !(u.role === 'admin' || u.role === 'super_admin');
-      $('.super-only', menu).hidden = u.role !== 'super_admin';
       const here = location.pathname.split('/').pop() || 'index.html';
       $$('.user-pop a', menu).forEach(x => x.classList.toggle('active', x.getAttribute('href') === here));
     },
@@ -533,8 +531,8 @@
     /* ═════════ Left glass rail (desktop) + floating glass menu (phones), on every page ═════════
        The home page has its own copy in index.html (with the map panel); everywhere else it is built here,
        so the pages keep their HTML. The old top bar stays in the HTML (for the user menu code) but is hidden.
-       The staff panels (page-admin) get the rail too, without the language switch (they are Bulgarian only).
-       "Admin panel" shows for staff and "Super Admin" only for a Super Admin (renderRailUser / renderUser). */
+       The admin panel (page-admin) gets the rail too, without the language switch (it is Bulgarian only).
+       "Admin panel" shows for all staff (renderRailUser); the Super Admin parts are tabs inside it (admin.html). */
     initRail() {
       if ($('#rail')) return;
       const sv = (d, w = '1.8') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -546,15 +544,13 @@
         help:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/>',
         mine:'<path d="M9 4h6M8 2h8v4H8z"/><rect x="4" y="4" width="16" height="18" rx="2.5"/><path d="M8 11h8M8 15h5"/>',
         shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3z"/>',
-        key:'<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.7-8.7M16 7l3 3M18 5l2 2"/>',
         user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
         plus:'<path d="M12 5v14M5 12h14"/>', menu:'<path d="M4 7h16M4 12h16M4 17h10"/>', close:'<path d="M6 6l12 12M18 6 6 18"/>'
       };
       const here = (location.pathname.split('/').pop() || 'index.html').replace(/(\.html)?$/, '.html');
       const items = [
         ['index.html', 'navMap', 'map'], ['reports.html', 'navReports', 'list', ['report.html']], ['letters.html', 'navLetters', 'mail'],
-        ['help.html', 'navHelp', 'help'], ['my-reports.html', 'myReports', 'mine', [], 'u-only'], ['admin.html', 'adminPanel', 'shield', [], 'staff-only'],
-        ['super-admin.html', 'superAdmin', 'key', [], 'super-only']
+        ['help.html', 'navHelp', 'help'], ['my-reports.html', 'myReports', 'mine', [], 'u-only'], ['admin.html', 'adminPanel', 'shield', [], 'staff-only']
       ];
       const on = (href, also = []) => href === here || also.includes(here);
       const li = (sheet) => ([href, key, ic, also, cls]) =>
