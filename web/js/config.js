@@ -7,5 +7,5 @@ window.CS_CONFIG = {
 
   TURNSTILE_SITE_KEY: '0x4AAAAAAFYmf1nodSzjQ7e6',
 
-  POLICY_VERSION: 'v3'
+  POLICY_VERSION: 'v4'
 };
